@@ -36,6 +36,14 @@
   .tb-accepted{border-color:var(--sheep);color:#bfe8bf;} .tb-declined{border-color:var(--brick);color:#e08272;} .tb-proposed{border-color:var(--wheat);color:var(--wheat);} .tb-undo{margin:0;padding:2px 8px;font-size:.7rem;}
   .bar{height:6px;border-radius:3px;background:#2a323b;position:relative;overflow:hidden;flex:1;min-width:80px;max-width:180px;} .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--sheep);}
   .live{color:var(--sheep);} .stale{color:#ffd977;}
+  /* Game-status pills (Jose 2026-11-29 "make it more clear what players are done and what players are live proj"):
+     ✓ FINAL = banked real score · ● LIVE = clock running, number = points so far + rest of his projection · PROJ = not started, with kickoff. */
+  .st{display:inline-block;font-size:.58rem;font-weight:800;letter-spacing:.4px;padding:1px 5px;border-radius:4px;vertical-align:middle;white-space:nowrap;line-height:1.4;}
+  .st-final{background:#2a323b;color:#cdd6df;} .st-pre{border:1px dashed #38424d;color:var(--muted);font-weight:700;}
+  .st-live{background:#16301a;color:#8fd28f;border:1px solid #2f6b35;} .st-live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#5a9e5a;margin-right:4px;vertical-align:middle;animation:stPulse 1.2s ease-in-out infinite;}
+  @keyframes stPulse{0%,100%{opacity:1}50%{opacity:.2}} @media (prefers-reduced-motion:reduce){ .st-live::before{animation:none;} }
+  .proj.pts-final{color:var(--text);} .proj.pts-pre{color:var(--wheat);opacity:.85;} .sofar{color:var(--muted);font-size:.66rem;white-space:nowrap;}
+  .prog{font-size:.72rem;color:var(--muted);} .prog .pts-final{color:var(--text);font-weight:700;} .prog .live{font-weight:700;} .prog-row{margin-top:6px;font-size:.74rem;color:var(--muted);display:flex;gap:4px 18px;flex-wrap:wrap;}
   /* column grids: every player list shares one column layout so the header row lines up */
   .tbl{overflow-x:auto;} .tbl .row.grid,.tbl .hrow{display:grid;grid-template-columns:40px 38px minmax(130px,1.3fr) 40px 56px 72px 60px 64px 44px 62px 70px 36px minmax(140px,1fr);gap:6px;align-items:center;min-width:930px;}
   .tbl .gs .row.grid,.tbl .gs .hrow{grid-template-columns:40px 38px minmax(130px,1.3fr) 40px 56px 72px 64px minmax(140px,1fr);min-width:560px;}
@@ -50,7 +58,8 @@
   .tbl .gl.gl-fallback .row.grid,.tbl .gl.gl-fallback .hrow{grid-template-columns:44px minmax(180px,1.5fr) 110px 130px;min-width:480px;}
   .tbl .gt .row.grid,.tbl .gt .hrow{grid-template-columns:80px minmax(220px,1.5fr) 90px minmax(200px,1fr) 60px;min-width:640px;}
   .tbl .gd .row.grid,.tbl .gd .hrow{grid-template-columns:60px minmax(180px,1fr) minmax(180px,1fr) minmax(90px,.6fr) minmax(170px,1fr);min-width:700px;} .gd .row.grid .tag{text-align:center;}
-  .tbl .gm .row.grid,.tbl .gm .hrow{grid-template-columns:44px minmax(124px,1.2fr) 82px minmax(124px,1.2fr) 82px 70px;min-width:600px;}
+  .tbl .gm .row.grid,.tbl .gm .hrow{grid-template-columns:44px minmax(124px,1.2fr) 118px minmax(124px,1.2fr) 118px 70px;min-width:660px;}
+  .tbl .gm .row.grid .num{white-space:normal;overflow:visible;line-height:1.25;} .tbl .gm .num .st,.tbl .gm .num .sofar{display:block;width:max-content;margin-left:auto;margin-top:2px;}
   .tbl .gm .num small{font-size:.62rem;}
   .tbl .gh .row.grid,.tbl .gh .hrow{grid-template-columns:44px 36px 110px minmax(140px,1fr) 64px;min-width:430px;}
   .tbl .gb .row.grid,.tbl .gb .hrow{grid-template-columns:minmax(130px,1.2fr) 56px 54px 54px 56px minmax(130px,1.2fr);min-width:560px;}
@@ -62,6 +71,20 @@
   details summary{cursor:pointer;color:var(--wheat);font-weight:600;}
   details.why{margin-top:3px;} details.why summary{font-size:.74rem;color:var(--muted);font-weight:500;list-style:none;} details.why summary::-webkit-details-marker{display:none;} details.why summary::before{content:"▸ ";} details.why[open] summary::before{content:"▾ ";} details.why>div{margin-top:3px;}
   @media (max-width:700px){ .row b{min-width:100px;} .detail{padding-left:0;} .row.grid .detail,.row.grid .sub{padding-left:0;} }
+  /* Phone layout (Jose 2026-11-29 "make this more mobile friendly"). Matchup + Scoreboard tables become one card per slot:
+     slot + edge on top, You | Them side by side, points + status pill under each name. Same DOM order (tests index the
+     children), grid areas only. */
+  @media (max-width:700px){
+    header{padding:10px 12px;} header .sub{text-align:left;} nav{padding:8px 10px;gap:5px;} nav button{padding:5px 10px;font-size:.82rem;} main{padding:0 8px 24px;} .panel{padding:10px;}
+    .suggest{padding:8px;} .suggest>div[style*="gap:24px"]{gap:10px 18px !important;}
+    .tbl .gm .row.grid,.tbl .gm .hrow{min-width:0;}
+    .tbl .gm .hrow{grid-template-columns:1fr 1fr;gap:2px 10px;} .tbl .gm .hrow>span:nth-child(1),.tbl .gm .hrow>span:nth-child(3),.tbl .gm .hrow>span:nth-child(5),.tbl .gm .hrow>span:nth-child(6){display:none;}
+    .tbl .gm .row.grid{grid-template-columns:1fr 1fr;grid-template-areas:"slot edge" "an bn" "ap bp";gap:2px 10px;padding:8px;align-items:start;}
+    .tbl .gm .row.grid>span:nth-child(1){grid-area:slot;font-size:.68rem;} .tbl .gm .row.grid>span:nth-child(2){grid-area:an;} .tbl .gm .row.grid>span:nth-child(3){grid-area:ap;}
+    .tbl .gm .row.grid>span:nth-child(4){grid-area:bn;} .tbl .gm .row.grid>span:nth-child(5){grid-area:bp;} .tbl .gm .row.grid>span:nth-child(6){grid-area:edge;text-align:right !important;}
+    .tbl .gm .row.grid .c{white-space:normal;overflow:visible;} .tbl .gm .row.grid .num{text-align:left;}
+    .tbl .gm .row.grid .proj{min-width:0;font-size:.95rem;} .tbl .gm .num .st,.tbl .gm .num .sofar{display:inline-block;width:auto;margin-left:0;margin-top:0;} .tbl .gm select.pick{font-size:.8rem;padding:2px;}
+  }
   /* Scoring-over-time charts */
   .lc{width:100%;height:auto;display:block;overflow:visible;}
   .lc .pkl{fill:none;stroke:#55606b;stroke-width:1.4;opacity:.3;transition:stroke .15s,opacity .15s,stroke-width .15s;}
@@ -114,6 +137,7 @@
       <dt>EV (trades)</dt><dd>Title Δ × the chance they say yes. The one number to sort trades by.</dd>
       <dt>Waiver log</dt><dd>Every add, drop and waiver claim in the league this season, straight from ESPN's transaction feed (lineup shuffles and the draft left out). <b>Claimed</b> = waiver claim went through; <b>lost claim</b> = someone with better waiver priority took the player first (the row says who); <b>drop gone</b> = the player you meant to drop was already off your roster when the claim ran; <b>canceled</b> = the manager pulled the claim before it processed; <b>FA add</b> = picked up as a free agent (no waiver wait). Your rows are shaded.</dd>
       <dt>Scoreboard</dt><dd>Every matchup in the league this week, laid out like the Matchup tab: the first-named team is the one the edge, win odds and gold bars belong to (you, in your own game). Projections for games not started, actual points once they kick off.</dd>
+      <dt>FINAL / LIVE / PROJ</dt><dd>The pill next to every points number says what the number is. <span class="st st-final">✓ FINAL</span> = his game is over, that is his real score (white). <span class="st st-live">LIVE</span> = his game is running: the number is points so far plus the rest of his projection, with the running score and clock beside it. <span class="st st-pre">PROJ · Sun 3:25p</span> = not started, a projection with his kickoff time (gold).</dd>
       <dt>Win odds (matchup)</dt><dd>Chance your best lineup outscores theirs this week, from both teams' predicted totals and the usual week-to-week swing of every player involved.</dd>
       <dt>All-play (matchup)</dt><dd>What a team's record would be if it played <b>everyone</b> every week (sat weeks excluded on both sides). Strips the schedule out: a 1-2 team with a 12-4 all-play has been good and unlucky.</dd>
       <dt>Luck (matchup)</dt><dd>Actual wins minus the wins the all-play record says the scores deserved. Positive = the schedule has been kind; negative = better than the record shows.</dd>
@@ -636,6 +660,24 @@
   // Uncertainty shrinks with the clock: full swing before kickoff, none once final.
   function effSd(p){ if (!p) return 0; const f = gameFrac(p); return f >= 1 ? 0 : (p.sd!=null ? p.sd : 0) * (1 - f); }
   function liveState(p){ const g = p && p.game; return g && g.state==="post" ? "final" : g && g.state==="in" ? "live" : null; }
+  // Kickoff for a game not started — "Sun 3:25p" in Houston time — so a PROJ number says when it turns real.
+  function kickLabel(g){ if (!g || !g.kick) return ""; const d = new Date(g.kick); if (isNaN(d)) return "";
+    return d.toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit"}).replace(",","").replace(/:00/,"").replace(" AM","a").replace(" PM","p"); }
+  // One status pill per player, same everywhere a points number prints (Lineup, Matchup, Scoreboard):
+  // ✓ FINAL = game over, real score · ● LIVE = in progress · PROJ · kickoff = not started.
+  function stPill(p){ const ls = liveState(p);
+    if (ls==="final") return "<span class='st st-final' title='Game over — this is his real score'>✓ FINAL</span>";
+    if (ls==="live") return "<span class='st st-live' title='Game in progress — points so far plus the rest of his projection'>LIVE</span>";
+    const k = kickLabel(p && p.game); return "<span class='st st-pre' title='Game not started — projection only'>PROJ"+(k?" · "+k:"")+"</span>"; }
+  // Points cell: the number reads differently per state (white when banked, gold while projected) and carries the pill.
+  // While live the running score + clock sit beside it so "18.3" is never mistaken for points already scored.
+  function ptsCell(p){ if (!p || !P || p.mu==null) return ""; const ls = liveState(p), sf = p.actual!=null ? p.actual.toFixed(1) : "0";
+    if (ls==="final") return "<span class='proj pts-final'>"+effPts(p).toFixed(1)+"</span> "+stPill(p);
+    if (ls==="live") return "<span class='proj' title='"+sf+" so far — projected to finish "+effPts(p).toFixed(1)+"'>"+effPts(p).toFixed(1)+"</span> "+stPill(p)+" <span class='sofar'>"+sf+" so far"+(p.game&&p.game.status?" · "+esc(p.game.status):"")+"</span>";
+    return "<span class='proj pts-pre'>"+p.mu.toFixed(1)+"</span> "+stPill(p); }
+  // "6 final · 2 live · 1 to play" for one side of a matchup — how much of the score is real yet.
+  function progLine(L){ let f=0,l=0,n=0; L.slots.forEach(x=>{ if (!x.p) return; const s=liveState(x.p); if (s==="final") f++; else if (s==="live") l++; else n++; });
+    const b=[]; if (f) b.push("<span class='pts-final'>"+f+" final</span>"); if (l) b.push("<span class='live'>"+l+" live</span>"); if (n) b.push(n+" to play"); return "<span class='prog'>"+b.join(" · ")+"</span>"; }
   function pBeatsEff(a, b){ if (!a || !b) return null; const d = effPts(a)-effPts(b), s = Math.sqrt(effSd(a)**2 + effSd(b)**2); return s>0 ? phi(d/s) : (d>0?1:d<0?0:.5); }
 
   // ---------- Trade log (repo copy + this browser's local copy; local wins) ----------
@@ -1297,7 +1339,7 @@
   function projTag(p){
     if (!P || p.mu==null) return P ? "<span class='tag bad'>no projection</span>" : "";
     const ls = liveState(p);
-    if (ls) return "<span class='proj'>"+effPts(p).toFixed(1)+" <small>"+(ls==="final"?"final":"live proj")+"</small></span>";
+    if (ls) return ptsCell(p);
     return "<span class='proj' title='predicted points (floor–ceiling)'>"+p.mu.toFixed(1)+" <small>"+p.floor.toFixed(0)+"–"+p.ceil.toFixed(0)+"</small></span>";
   }
   // One player = one grid row. Column order must match playerHeader().
@@ -1310,7 +1352,7 @@
   function playerLine(p, extra, slot, slim){
     const num = v => "<span class='c num'>"+v+"</span>";
     const proj = (!P || p.mu==null) ? num(P ? "<span class='bad'>–</span>" : "")
-      : liveState(p) ? num("<span class='proj'>"+effPts(p).toFixed(1)+"</span> <small class='muted'>"+(liveState(p)==="final"?"final":"live proj")+"</small>")
+      : liveState(p) ? num(ptsCell(p))
       : num("<span class='proj'>"+p.mu.toFixed(1)+"</span>");
     const range = (!P || p.mu==null || liveState(p)) ? num("") : num(p.floor.toFixed(0)+"–"+p.ceil.toFixed(0));
     const roleTag = p.roleDoubt ? "<span class='tag warn' title='Role in doubt: FantasyPros still ranks him "+esc(p.roleDoubt.fp)+", but ESPN&#39;s live season projection puts him at "+esc(p.roleDoubt.espn)+" ("+p.roleDoubt.gap+" spots worse). Lost or shrinking role, or an injury the consensus hasn&#39;t priced. Until the two agree he is valued here at ROS #"+p.roleDoubt.rosEff+", not #"+p.ros+".'>role? "+esc(p.roleDoubt.espn)+"</span>" : "";
@@ -1516,7 +1558,8 @@
           + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+myTot.toFixed(1)+"</b> <span class='muted'>"+esc(R.me)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+opTot.toFixed(1)+"</b> <span class='muted'>"+esc(cur.opp)+"</span></span>"
           + "</div>"
           + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
-          + "<span class='muted'>"+(anyLive?"Actual points for games already started, projections for the rest — the edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. Swing is big in fantasy — "+(pct>=60?"a clear edge, not a lock.":pct<=40?"an uphill week, not a lost one.":"a genuine coin flip."))+"</span></div>";
+          + (anyLive ? "<div class='prog-row'><span><b>"+esc(R.me)+"</b> "+progLine(mine)+"</span><span><b>"+esc(cur.opp)+"</b> "+progLine(theirs)+"</span></div>" : "")
+          + "<span class='muted'>"+(anyLive?"Score = real points from finished games + live games so far + projections for the rest. The edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. Swing is big in fantasy — "+(pct>=60?"a clear edge, not a lock.":pct<=40?"an uphill week, not a lost one.":"a genuine coin flip."))+"</span></div>";
         const myPlayers = myTeam();
         // Dropdown options = this slot's current starter + eligible players NOT already starting elsewhere
         // (so a player in the lineup can't be picked into a second slot, e.g. a WR starter showing up in FLEX).
@@ -1524,9 +1567,7 @@
         const eligibleFor = (slot, cur) => { const base = slot.replace(/\d$/,""); return myPlayers.filter(p=>!p.locked && !undraftable(p) && !p.onBye && (base==="FLEX"?FLEX.includes(p.pos):p.pos===base) && (!starterNs.has(p.n) || (cur && p.n===cur.n))).sort((a,b)=>(b.mu||0)-(a.mu||0)); };
         h += "<div class='muted' style='margin:8px 0 2px'>Swap any of <b>your</b> slots to test a different starter — the edge, win odds and chart update instantly. Started/finished games are locked."+(custom?" <button class='tb' id='resetLineup' style='margin-left:6px'>reset to optimal</button>":"")+"</div>";
         h += "<div class='tbl'><div class='gm'><div class='hrow'><span>Slot</span><span>You</span><span class='num'>Pts</span><span>Them</span><span class='num'>Pts</span><span class='ctr' title='Chance your player outscores theirs at this slot'>Edge</span></div>";
-        const ptCell = p => { if (!p) return ""; const ls = liveState(p); if (!ls) return p.mu!=null?p.mu.toFixed(1):"";
-          const tip = ls==="live" && p.actual!=null ? " title='"+p.actual.toFixed(1)+" so far — projected to finish "+effPts(p).toFixed(1)+"'" : "";
-          return "<span class='proj'"+tip+">"+effPts(p).toFixed(1)+"</span> <small class='muted'>"+(ls==="final"?"final":"live proj")+"</small>"; };
+        const ptCell = ptsCell; // number + ✓ FINAL / ● LIVE / PROJ pill, shared with Lineup + Scoreboard
         mine.slots.forEach((s1,i)=>{
           const s2 = theirs.slots[i]||{p:null};
           const pb = s1.p&&s2.p ? pBeatsEff(s1.p,s2.p) : null;
@@ -1542,7 +1583,7 @@
             + "<span class='c'>"+(s2.p?esc(s2.p.name)+(s2.p.injLive&&s2.p.injLive!=="ACT"?" <span class='bad'>"+esc(s2.p.injLive)+"</span>":""):"<span class='muted'>— empty —</span>")+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
             + "<span class='c' style='text-align:center'>"+(epct===""?"":"<span class='tag edge "+cls+"'>"+epct+"%</span>")+"</span></div>";
         });
-        h += "</div></div><div class='muted' style='margin-top:6px'>Players whose games have started are locked to their real lineup and show actual points; every unstarted slot shows their <b>best possible</b> option. Edge = chance your player outscores theirs at that slot.</div>";
+        h += "</div></div><div class='muted' style='margin-top:6px'><span class='st st-final'>✓ FINAL</span> game over, real score · <span class='st st-live'>LIVE</span> game running, number = points so far + rest of projection · <span class='st st-pre'>PROJ</span> not started, kickoff shown. Started players are locked to their real lineup; every unstarted slot shows their <b>best possible</b> option. Edge = chance your player outscores theirs at that slot.</div>";
         h += slotEdgeChart(mine, theirs);
         const wps = winProbSeries(mine, theirs, { home: cur.home ? R.me : cur.opp, away: cur.home ? cur.opp : R.me, meIsHome: !!cur.home });
         if (wps.length >= 2) h += winProbChart(wps);
@@ -1617,11 +1658,10 @@
         + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+aTot.toFixed(1)+"</b> <span class='muted'>"+esc(A)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+bTot.toFixed(1)+"</b> <span class='muted'>"+esc(B)+"</span></span>"
         + "</div>"
         + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
-        + "<span class='muted'>"+(anyLive?"Actual points for games already started, projections for the rest — the edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. "+(pct>=60||pct<=40?"A clear edge, not a lock.":"A genuine coin flip."))+"</span></div>";
+        + (anyLive ? "<div class='prog-row'><span><b>"+esc(A)+"</b> "+progLine(LA)+"</span><span><b>"+esc(B)+"</b> "+progLine(LB)+"</span></div>" : "")
+        + "<span class='muted'>"+(anyLive?"Score = real points from finished games + live games so far + projections for the rest. The edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. "+(pct>=60||pct<=40?"A clear edge, not a lock.":"A genuine coin flip."))+"</span></div>";
       h += "<div class='tbl'><div class='gm'><div class='hrow'><span>Slot</span><span class='tn' title='"+esc(A)+"'>"+esc(A)+"</span><span class='num'>Pts</span><span class='tn' title='"+esc(B)+"'>"+esc(B)+"</span><span class='num'>Pts</span><span class='ctr' title='Chance "+esc(A)+"&#39;s player outscores "+esc(B)+"&#39;s at this slot'>Edge</span></div>";
-      const ptCell = p => { if (!p) return ""; const ls = liveState(p); if (!ls) return p.mu!=null?p.mu.toFixed(1):"";
-        const tip = ls==="live" && p.actual!=null ? " title='"+p.actual.toFixed(1)+" so far — projected to finish "+effPts(p).toFixed(1)+"'" : "";
-        return "<span class='proj'"+tip+">"+effPts(p).toFixed(1)+"</span> <small class='muted'>"+(ls==="final"?"final":"live proj")+"</small>"; };
+      const ptCell = ptsCell; // number + ✓ FINAL / ● LIVE / PROJ pill, shared with Lineup + Matchup
       const nameCell = p => !p ? "<span class='muted'>— empty —</span>" : "<b>"+esc(p.name)+"</b>"+(p.injLive&&p.injLive!=="ACT"?" <span class='bad'>"+esc(p.injLive)+"</span>":"")+(p.locked?" <span class='tag warn'>locked</span>":"");
       LA.slots.forEach((s1,i)=>{
         const s2 = LB.slots[i]||{p:null};
@@ -1633,7 +1673,7 @@
           + "<span class='c'>"+nameCell(s2.p)+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
           + "<span class='c' style='text-align:center'>"+(epct===""?"":"<span class='tag edge "+cls+"'>"+epct+"%</span>")+"</span></div>";
       });
-      h += "</div></div><div class='muted' style='margin-top:6px'>Players whose games have started are locked to their real lineup and show actual points; every unstarted slot shows that team's <b>best possible</b> option. Edge = chance "+esc(A)+"'s player outscores "+esc(B)+"'s at that slot.</div>";
+      h += "</div></div><div class='muted' style='margin-top:6px'><span class='st st-final'>✓ FINAL</span> game over, real score · <span class='st st-live'>LIVE</span> game running, number = points so far + rest of projection · <span class='st st-pre'>PROJ</span> not started, kickoff shown. Started players are locked to their real lineup; every unstarted slot shows that team's <b>best possible</b> option. Edge = chance "+esc(A)+"'s player outscores "+esc(B)+"'s at that slot.</div>";
       h += "<details class='sb-charts' style='margin-top:8px'><summary>Edge by slot + live win probability charts</summary>";
       h += slotEdgeChart(LA, LB, {a:A, b:B});
       const wps = winProbSeries(LA, LB);
