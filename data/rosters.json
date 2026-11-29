@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-11-29",
- "source": "ESPN league 882823976 sync 2026-11-29 02:00 CST",
+ "source": "ESPN league 882823976 sync 2026-11-29 08:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -648,7 +648,7 @@
     "pos": "RB",
     "team": "CLE",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Brandon Aubrey",
@@ -662,7 +662,7 @@
     "pos": "RB",
     "team": "MIA",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Jordan Love",
