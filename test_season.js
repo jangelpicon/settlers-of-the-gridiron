@@ -985,7 +985,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   {
     T.inject(season, rosters, exclusions, tradeLog, unlockedProjections);
     const st = d.getElementById("stamp").textContent;
-    if (season.fpRos && season.fpRos.lastUpdated) assert(st.indexOf("FantasyPros consensus " + season.fpRos.lastUpdated) === 0 && st.indexOf("fetched " + season.generated) > 0 && (!season.fpRos.experts || new RegExp("\\(" + season.fpRos.experts + " experts\\)").test(st)), "rankings stamp leads with the FantasyPros consensus time + experts, fetch time after (" + st + ")");
+    // Header line is phone-short (Jose 2026-11-30 "top section is a mess"): "FP 11/30 2:41 PM (4 exp)"; the full
+    // consensus + fetched stamps live in the title tooltip.
+    const shortTs = v => String(v).replace(/^\d{4}-(\d\d)-(\d\d)/, (m, a, b) => (+a) + "/" + (+b)).replace(/ CT\b/, "");
+    const stTitle = d.getElementById("stamp").title;
+    if (season.fpRos && season.fpRos.lastUpdated) assert(st.indexOf("FP " + shortTs(season.fpRos.lastUpdated)) === 0 && (!season.fpRos.experts || new RegExp("\\(" + season.fpRos.experts + " exp\\)").test(st)) && stTitle.indexOf("FantasyPros consensus " + season.fpRos.lastUpdated) === 0 && stTitle.indexOf("fetched " + season.generated) > 0, "rankings stamp leads with the FantasyPros consensus time + experts, fetch time in the tooltip (" + st + ")");
     else assert(st === season.generated, "rankings stamp falls back to fetch time when FP provenance is missing");
   }
 

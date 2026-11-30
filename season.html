@@ -9,7 +9,7 @@
   :root{--wheat:#d9a441;--brick:#b5493a;--sheep:#5a9e5a;--bg:#101418;--panel:#1a2028;--panel2:#20272f;--text:#e8e6df;--muted:#9aa4ad;}
   *{box-sizing:border-box;} body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
   header{padding:12px 20px;background:linear-gradient(90deg,#2b1d0e,#1a2028 55%,#12301a);border-bottom:2px solid var(--wheat);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
-  header h1{margin:0;font-size:1.3rem;} header h1 span{display:block;font-size:.75rem;color:var(--sheep);letter-spacing:1px;text-transform:uppercase;font-weight:500;}
+  header h1{margin:0;font-size:1.3rem;} header h1 small{font-size:.9rem;color:var(--muted);font-weight:500;} header h1 span{display:block;font-size:.75rem;color:var(--sheep);letter-spacing:1px;text-transform:uppercase;font-weight:500;}
   header .sub{color:var(--muted);font-size:.78rem;text-align:right;} header a{color:var(--wheat);}
   nav{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap;}
   nav button{background:var(--panel2);color:var(--muted);border:1px solid #38424d;border-radius:14px;padding:6px 14px;font-weight:600;cursor:pointer;font-family:inherit;}
@@ -85,6 +85,36 @@
     .tbl .gm .row.grid .c{white-space:normal;overflow:visible;} .tbl .gm .row.grid .num{text-align:left;}
     .tbl .gm .row.grid .proj{min-width:0;font-size:.95rem;} .tbl .gm .num .st,.tbl .gm .num .sofar{display:inline-block;width:auto;margin-left:0;margin-top:0;} .tbl .gm select.pick{font-size:.8rem;padding:2px;}
   }
+  /* Phone (Jose 2026-11-30 "no side scrolls, applies to all tabs"): every column grid except the Matchup/Scoreboard
+     slot cards (.gm, carded above) and the 5-narrow-column season story (.gh) becomes one wrapped card per row. The
+     header row hides and each cell gets its column name as a small label (data-l, set by labelCells()). DOM order and
+     child counts are untouched — the tests index them. */
+  @media (max-width:700px){
+    header{display:block;} header h1{font-size:1.15rem;} header .sub{margin-top:4px;line-height:1.6;}
+    .legend dl{grid-template-columns:1fr;} .legend dd{margin:0 0 4px;}
+    .tbl{overflow-x:visible;}
+    .tbl>:not(.gm):not(.gh)>.hrow{display:none;}
+    .tbl>:not(.gm):not(.gh)>.row.grid{display:flex;flex-wrap:wrap;gap:3px 10px;min-width:0;padding:8px 6px;align-items:baseline;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>*{min-width:0;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>b{flex:1 1 55%;order:-1;font-size:.95rem;white-space:normal;overflow:visible;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>.slot,.tbl>:not(.gm):not(.gh)>.row.grid>.pos-tag{order:-2;flex:none;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>span:empty{display:none;}
+    .tbl>:not(.gm):not(.gh)>.row.grid .c{white-space:normal;overflow:visible;text-overflow:clip;}
+    .tbl>:not(.gm):not(.gh)>.row.grid .num{text-align:left;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:.6rem;text-transform:uppercase;letter-spacing:.3px;font-weight:700;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>.detail,.tbl>:not(.gm):not(.gh)>.row.grid>.sub{flex-basis:100%;order:9;padding-left:0;}
+    .row.grid .sub{grid-template-columns:1fr;gap:3px;}
+    /* Scoreboard summary: two lines per game — A proj win / B proj win */
+    #tab-scoreboard .gb .row.grid{display:grid;grid-template-columns:minmax(0,1fr) 52px 54px;grid-template-areas:"a ap aw" "b bp bw";gap:4px 8px;align-items:center;}
+    #tab-scoreboard .gb .row.grid>:nth-child(1){grid-area:a;} #tab-scoreboard .gb .row.grid>:nth-child(2){grid-area:ap;} #tab-scoreboard .gb .row.grid>:nth-child(3){grid-area:aw;}
+    #tab-scoreboard .gb .row.grid>:nth-child(4){grid-area:bw;} #tab-scoreboard .gb .row.grid>:nth-child(5){grid-area:bp;} #tab-scoreboard .gb .row.grid>:nth-child(6){grid-area:b;}
+    #tab-scoreboard .gb .row.grid>b{font-size:.9rem;} #tab-scoreboard .gb .row.grid .num{text-align:right;} #tab-scoreboard .gb .row.grid>[data-l]::before{content:none;}
+    /* Season story: five narrow columns fit as-is */
+    .tbl .gh .row.grid,.tbl .gh .hrow{grid-template-columns:36px 26px 92px minmax(0,1fr) 50px;min-width:0;gap:3px;font-size:.76rem;padding-left:4px;padding-right:4px;} .tbl .gh .hrow{font-size:.58rem;letter-spacing:0;}
+    /* Strength scores: last 3 weeks + G / Total / Avg */
+    .scores-table{grid-template-columns:minmax(0,1.5fr) repeat(5,minmax(0,1fr)) !important;font-size:.78rem;gap:3px !important;} .scores-table .wk-old{display:none;} .scores-table>span{min-width:0;}
+    .lc{max-width:100%;}
+  }
   /* Scoring-over-time charts */
   .lc{width:100%;height:auto;display:block;overflow:visible;}
   .lc .pkl{fill:none;stroke:#55606b;stroke-width:1.4;opacity:.3;transition:stroke .15s,opacity .15s,stroke-width .15s;}
@@ -101,8 +131,8 @@
 </head>
 <body>
 <header>
-  <h1><span>🐑 I got sheep FF</span>In-Season — <span id="teamTitle" style="display:inline;color:var(--text);text-transform:none;letter-spacing:0;font-size:1.3rem;font-weight:700;">…</span></h1>
-  <div class="sub"><a href="index.html">Draft board</a> · Week <b id="wk">–</b> · Rankings: <b id="stamp">loading…</b><br>Projections: <b id="pstamp">loading…</b> <button class="tb" id="refreshLive" style="margin:0;padding:1px 8px;font-size:.7rem">refresh</button><br>Rosters as of <b id="rosterStamp">–</b> (update after every trade/waiver move)</div>
+  <h1><span>🐑 I got sheep FF</span><span id="teamTitle" style="display:inline;color:var(--text);text-transform:none;letter-spacing:0;font-size:1.3rem;font-weight:700;">…</span> <small>· Week <b id="wk">–</b></small></h1>
+  <div class="sub">Ranks <b id="stamp">loading…</b> · Proj <b id="pstamp">loading…</b> <button class="tb" id="refreshLive" style="margin:0;padding:1px 8px;font-size:.7rem">refresh</button> · Rosters <b id="rosterStamp">–</b> · <a href="index.html">Draft board</a></div>
 </header>
 <nav>
   <button data-tab="lineup" class="active">Lineup</button>
@@ -194,6 +224,8 @@
   let LAST_SHEET = null; // what the Waivers tab last rendered as its one claim sheet (tests + report read this)
   let TX = null; // data/transactions.json (ESPN mTransactions2 adds/drops/claims; live fetch when the league is public) — Waiver log tab; null = tab says so
   let PSTAMP = { text:"–", cls:"" }, RSTAMP = { text:"–", cls:"" };
+  // "2026-11-30 2:41 PM CT" → "11/30 2:41 PM" for the header line (phone width)
+  const shortStamp = v => String(v||"–").replace(/^\d{4}-(\d\d)-(\d\d)/, (m,a,b)=>(+a)+"/"+(+b)).replace(/ CT\b/, "");
 
   // ================= Live projections (ESPN + Sleeper + Vegas) =================
   // Same three public feeds as tools/refresh_projections.py, fetched in the browser on every load so the
@@ -294,7 +326,7 @@
       if (Object.keys(teams).length < 2) throw new Error("no teams returned");
       if (!teams[R.me]) throw new Error("my team '"+R.me+"' not in league team names");
       R = { me: R.me, updated: new Date().toLocaleDateString("en-CA",{timeZone:"America/Chicago"}), teams, live:true };
-      RSTAMP = { text:"LIVE from ESPN "+new Date().toLocaleString("en-US",{timeZone:"America/Chicago",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})+" CT", cls:"live" };
+      RSTAMP = { text:"LIVE "+new Date().toLocaleString("en-US",{timeZone:"America/Chicago",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}), cls:"live" };
     } catch(e){ RSTAMP = { text:(R.updated||"–")+" (repo copy — live ESPN read failed: "+e.message+")", cls:"stale" }; }
   }
 
@@ -1416,7 +1448,7 @@
       const t = a==null ? "no sample yet" : esc(o.opp)+" allows "+a.toFixed(1)+"/gm to "+p.pos+"s (league avg "+lg.toFixed(1)+")";
       return "<span class='"+cls+"' title='"+t+"'>W"+o.w+" "+(o.home?"":"@")+esc(o.opp)+(a!=null?" "+a.toFixed(0):"")+"</span>";
     });
-    return "<span class='detail'>next 4 ("+esc(p.pos)+" pts a defense gives up; <span class='good'>green = soft</span>, <span class='bad'>red = stingy</span>): "+chips.join(" · ")+"</span>";
+    return "<span class='detail'>next 4: "+chips.join(" · ")+"</span>";
   }
 
   // ---------- Lineup tab ----------
@@ -3032,10 +3064,10 @@
       teamNames.forEach(t=>{ const g = wks.filter(w=>scores[w][t]!=null); games[t] = g.length; totals[t] = g.reduce((s,w)=>s+scores[w][t],0); avgs[t] = g.length ? totals[t]/g.length : 0; });
       const tg = "display:grid;grid-template-columns:minmax(110px,1.5fr) repeat("+(wks.length+3)+",minmax(44px,1fr));gap:4px;align-items:center";
       h += "<div class='muted' style='margin-top:10px'>Completed weeks · <b>G</b> = matchups played · <b>Avg</b> = total ÷ G · <i>sat</i> = no matchup.</div>";
-      h += "<div class='scores-table' style='"+tg+";margin-top:4px'><span class='muted'>Scores (by avg)</span>"+wks.map(w=>"<span class='muted' style='text-align:right'>Wk "+w+"</span>").join("")+"<span class='muted' style='text-align:right'><b>G</b></span><span class='muted' style='text-align:right'><b>Total</b></span><span class='muted' style='text-align:right'><b>Avg</b></span>"+
+      h += "<div class='scores-table' style='"+tg+";margin-top:4px'><span class='muted'>Scores (by avg)</span>"+wks.map((w,i)=>"<span class='muted"+(i<wks.length-2?" wk-old":"")+"' style='text-align:right'>Wk "+w+"</span>").join("")+"<span class='muted' style='text-align:right'><b>G</b></span><span class='muted' style='text-align:right'><b>Total</b></span><span class='muted' style='text-align:right'><b>Avg</b></span>"+
         teamNames.slice().sort((a,b)=>avgs[b]-avgs[a] || totals[b]-totals[a]).map(t=>{
           const mine = t===R.me;
-          return "<span style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+(mine?"<b class='hl'>":"")+esc(t)+(mine?"</b>":"")+"</span>"+wks.map(w=>"<span class='c num' style='text-align:right'>"+(scores[w][t]!=null?scores[w][t].toFixed(1):"<i class='muted'>sat</i>")+"</span>").join("")+"<span class='num' style='text-align:right'>"+games[t]+"</span><span class='num' style='text-align:right'><b>"+totals[t].toFixed(1)+"</b></span><span class='num' style='text-align:right'><b>"+avgs[t].toFixed(1)+"</b></span>";
+          return "<span style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+(mine?"<b class='hl'>":"")+esc(t)+(mine?"</b>":"")+"</span>"+wks.map((w,i)=>"<span class='c num"+(i<wks.length-2?" wk-old":"")+"' style='text-align:right'>"+(scores[w][t]!=null?scores[w][t].toFixed(1):"<i class='muted'>sat</i>")+"</span>").join("")+"<span class='num' style='text-align:right'>"+games[t]+"</span><span class='num' style='text-align:right'><b>"+totals[t].toFixed(1)+"</b></span><span class='num' style='text-align:right'><b>"+avgs[t].toFixed(1)+"</b></span>";
         }).join("")+"</div></div>";
     } else {
       h += "<div class='panel'><h2>Scoring over time</h2><div class='muted'>Needs two weeks of real scores.</div></div>";
@@ -3271,11 +3303,32 @@
     // when we fetched it — FP rebuilds the ROS sheet several times each Tuesday as experts submit, so "fetched 1:56 PM"
     // read as fresh while the ranks inside were the 9:40 AM consensus. Fetch time stays as the fallback.
     const fr = S.fpRos || {};
-    document.getElementById("stamp").textContent = fr.lastUpdated ? "FantasyPros consensus "+fr.lastUpdated+(fr.experts ? " ("+fr.experts+" experts)" : "")+" · fetched "+S.generated : S.generated;
+    const stampEl = document.getElementById("stamp");
+    stampEl.textContent = fr.lastUpdated ? "FP "+shortStamp(fr.lastUpdated)+(fr.experts ? " ("+fr.experts+" exp)" : "") : shortStamp(S.generated);
+    stampEl.title = fr.lastUpdated ? "FantasyPros consensus "+fr.lastUpdated+(fr.experts ? " ("+fr.experts+" experts)" : "")+" · fetched "+S.generated : "fetched "+S.generated;
     const rs = document.getElementById("rosterStamp"); rs.textContent = RSTAMP.text; rs.className = RSTAMP.cls;
     const ps = document.getElementById("pstamp"); ps.textContent = PSTAMP.text; ps.className = PSTAMP.cls;
     renderLineup(); renderMatchup(); renderScoreboard(); renderWaivers(); renderTrades(); renderLog(); renderStrength(); renderByes(); renderLeague();
   }
+  function labelCells(){
+    document.querySelectorAll("main .tbl .hrow").forEach(hr=>{
+      const labels = [...hr.children].map(c=>c.textContent.trim());
+      for (let r = hr.nextElementSibling; r; r = r.nextElementSibling){
+        if (!r.classList.contains("grid") || r.dataset.lab) continue;
+        r.dataset.lab = "1";
+        [...r.children].filter(c=>!c.classList.contains("detail") && !c.classList.contains("sub")).forEach((c,i)=>{
+          const l = labels[i];
+          if (l && c.tagName!=="B" && !/^(Player|Team|You|Them|Slot|Pos|Move|Week|When \(CT\))$/.test(l) && c.textContent.trim()) c.setAttribute("data-l", l);
+        });
+      }
+    });
+  }
+  // Phone cards read each cell's column label; label right after every render (a MutationObserver here queued
+  // records across the whole synchronous test run and blew the heap — jsdom never got to flush them).
+  const labelAfter = fn => function(){ const r = fn.apply(this, arguments); labelCells(); return r; };
+  renderLog = labelAfter(renderLog); renderLineup = labelAfter(renderLineup); renderMatchup = labelAfter(renderMatchup);
+  renderScoreboard = labelAfter(renderScoreboard); renderWaivers = labelAfter(renderWaivers); renderTrades = labelAfter(renderTrades);
+  renderStrength = labelAfter(renderStrength); renderByes = labelAfter(renderByes); renderLeague = labelAfter(renderLeague);
   document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{
     document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
     ["lineup","matchup","scoreboard","waivers","trades","log","strength","byes","league"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
@@ -3284,7 +3337,7 @@
   async function loadProjections(){
     try {
       P = await fetchLive(S.week);
-      PSTAMP = { text: "LIVE "+P.generated+" (ESPN + Sleeper + Vegas)", cls:"live" };
+      PSTAMP = { text: "LIVE "+shortStamp(P.generated), cls:"live" }; // ESPN + Sleeper + Vegas
     } catch(e){
       try {
         P = await fetch("data/projections.json?v="+Date.now()).then(x=>x.json());
