@@ -103,6 +103,11 @@
     .tbl>:not(.gm):not(.gh)>.row.grid .num{text-align:left;}
     .tbl>:not(.gm):not(.gh)>.row.grid>[data-l]::before{content:attr(data-l) " ";color:var(--muted);font-size:.6rem;text-transform:uppercase;letter-spacing:.3px;font-weight:700;}
     .tbl>:not(.gm):not(.gh)>.row.grid>.detail,.tbl>:not(.gm):not(.gh)>.row.grid>.sub{flex-basis:100%;order:9;padding-left:0;}
+    /* Phone cards keep name · proj · wk rank · opp · ROS rank · status · verdict (Jose 2026-11-30 "absolute mess");
+       the projection receipt, next-4 line, floor–ceil, grade, season pts and bye stay desktop-only. */
+    .tbl>:not(.gm):not(.gh)>.row.grid>.detail{display:none;}
+    .tbl>:not(.gm):not(.gh)>.row.grid>[data-l="Floor–Ceil"],.tbl>:not(.gm):not(.gh)>.row.grid>[data-l="Grade"],.tbl>:not(.gm):not(.gh)>.row.grid>[data-l="Season pts"],.tbl>:not(.gm):not(.gh)>.row.grid>[data-l="Bye"]{display:none;}
+    .row.grid .sub .lbl{display:block;margin-top:2px;}
     .row.grid .sub{grid-template-columns:1fr;gap:3px;}
     /* Scoreboard summary: two lines per game — A proj win / B proj win */
     #tab-scoreboard .gb .row.grid{display:grid;grid-template-columns:minmax(0,1fr) 52px 54px;grid-template-areas:"a ap aw" "b bp bw";gap:4px 8px;align-items:center;}
@@ -2204,7 +2209,7 @@
     const drop = b.drop ? "<b>"+esc(b.drop.name)+"</b> <span class='muted'>"+b.drop.pos+" · ROS #"+(b.drop.ros!=null?b.drop.ros+lensNote(b.drop):"–")+(b.drop.seasonProj!=null?" · "+b.drop.seasonProj.toFixed(0)+" season pts":"")+(wkly && b.drop.mu!=null?" · "+b.drop.mu.toFixed(1)+" proj this week":"")+"</span>" : v.free ? "<span class='muted'>nobody — open roster spot</span>" : "<span class='muted'>nobody</span>";
     // Same projection chain the Lineup tab prints (Jose 2026-11-01: "do these numbers include this same breakdown?") —
     // a pickup's number comes from the same predict() as a starter's, so show the same working.
-    return "<div class='row grid'>"+playerLine(b.fa, tag||"", "FA")+projDetail(b.fa)+next4Detail(b.fa)+"<span class='sub'><span><span class='lbl' title='"+esc(WCOLS[0][1])+"'>"+WCOLS[0][0]+":</span> "+drop+"</span><span><span class='lbl' title='"+esc(WCOLS[1][1])+"'>"+WCOLS[1][0]+":</span> <span class='tag "+cls+"'>"+esc(v.text)+"</span>"+(v.dChamp!=null?" <span class='muted' title='Change in your title odds from this add/drop (championship simulator; estimate)'>title "+pp(v.dChamp)+"</span>":"")+"</span></span></div>";
+    return "<div class='row grid'>"+playerLine(b.fa, tag||"", "FA")+projDetail(b.fa)+next4Detail(b.fa)+"<span class='sub'><span><span class='lbl' title='"+esc(WCOLS[0][1])+"'>"+WCOLS[0][0]+":</span> "+drop+"</span><span><span class='lbl' title='"+esc(WCOLS[1][1])+"'>"+WCOLS[1][0]+":</span> <span class='tag "+cls+"'>"+esc(v.text)+"</span>"+(v.dChamp!=null && Math.abs(v.dChamp)>=0.05?" <span class='muted' title='Change in your title odds from this add/drop (championship simulator; estimate)'>title "+pp(v.dChamp)+"</span>":"")+"</span></span></div>";
   }
   function excluded(){ const s = new Set(); (X.players||[]).forEach(p=>s.add(norm(p.name))); return s; }
   function freeAgents(){
