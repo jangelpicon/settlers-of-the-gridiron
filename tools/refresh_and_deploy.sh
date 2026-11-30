@@ -148,6 +148,10 @@ fi
 
 # ---- 3. scoped commit: data/ only, never -A ----
 STAGE="commit"
+# Re-read the stamps right before staging: the 15-min winprob logger (tools/winprob_log.sh) also runs
+# refresh_projections.py and can rewrite data/projections.json during the multi-minute test gate, which
+# made verify_live compare against a stamp that was never committed (false "stale", exit 40, 2026-11-30).
+STAMP="$(stamp_of data/season.json)"; PSTAMP="$(stamp_of data/projections.json)"
 git add -- data/
 if git diff --cached --name-only | grep -q "espn_auth"; then NOTE="auth file staged"; log "ABORT: $NOTE"; exit 30; fi
 if git diff --cached --quiet -- data/; then
