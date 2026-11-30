@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-11-29",
- "source": "ESPN league 882823976 sync 2026-11-29 08:00 CST",
+ "updated": "2026-11-30",
+ "source": "ESPN league 882823976 sync 2026-11-30 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -17,7 +17,7 @@
     "pos": "TE",
     "team": "LV",
     "irOk": true,
-    "slot": "TE"
+    "slot": "BN"
    },
    {
     "name": "DeVonta Smith",
@@ -103,6 +103,13 @@
     "team": "JAX",
     "irOk": true,
     "slot": "FLEX"
+   },
+   {
+    "name": "Brenton Strange",
+    "pos": "TE",
+    "team": "JAX",
+    "irOk": true,
+    "slot": "TE"
    }
   ],
   "SACK OF WHEAT": [
@@ -355,7 +362,7 @@
     "pos": "DST",
     "team": "HOU",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    },
    {
     "name": "Ka'imi Fairbairn",
@@ -386,13 +393,6 @@
     "slot": "BN"
    },
    {
-    "name": "Jordan Addison",
-    "pos": "WR",
-    "team": "MIN",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Tyler Warren",
     "pos": "TE",
     "team": "IND",
@@ -419,6 +419,13 @@
     "team": "JAX",
     "irOk": true,
     "slot": "FLEX"
+   },
+   {
+    "name": "Washington Commanders",
+    "pos": "DST",
+    "team": "WAS",
+    "irOk": true,
+    "slot": "DST"
    }
   ],
   "The Brady Bunch": [
