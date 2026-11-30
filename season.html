@@ -1379,7 +1379,7 @@
   function projDetail(p){
     if (!P || p.mu==null) return "";
     const ls0 = liveState(p);
-    if (ls0==="final") return "<span class='detail'>scored <b>"+p.actual.toFixed(1)+"</b> <small class='muted'>final</small>"+(p.game?" · "+(p.game.home?"vs":"at")+" "+esc(p.game.opp):"")+"</span>";
+    if (ls0==="final") return "<span class='detail'>scored <b>"+(p.actual!=null?p.actual:0).toFixed(1)+"</b> <small class='muted'>final</small>"+(p.game?" · "+(p.game.home?"vs":"at")+" "+esc(p.game.opp):"")+"</span>";
     if (ls0==="live") return "<span class='detail'><b>"+effPts(p).toFixed(1)+"</b> live projection <small class='muted'>("+(p.actual!=null?p.actual.toFixed(1):"0")+" so far"+(p.game&&p.game.status?", "+esc(p.game.status):"")+")</small></span>";
     const g = p.game;
     const f1 = v => (Math.round(v*10)/10).toFixed(1);
@@ -1559,13 +1559,13 @@
           + "</div>"
           + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
           + (anyLive ? "<div class='prog-row'><span><b>"+esc(R.me)+"</b> "+progLine(mine)+"</span><span><b>"+esc(cur.opp)+"</b> "+progLine(theirs)+"</span></div>" : "")
-          + "<span class='muted'>"+(anyLive?"Score = real points from finished games + live games so far + projections for the rest. The edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. Swing is big in fantasy — "+(pct>=60?"a clear edge, not a lock.":pct<=40?"an uphill week, not a lost one.":"a genuine coin flip."))+"</span></div>";
+          + "</div>"; // score = final + live-so-far + projected rest; odds from both lineups' totals and per-player swing
         const myPlayers = myTeam();
         // Dropdown options = this slot's current starter + eligible players NOT already starting elsewhere
         // (so a player in the lineup can't be picked into a second slot, e.g. a WR starter showing up in FLEX).
         const starterNs = new Set(mine.slots.map(x=>x.p&&x.p.n).filter(Boolean));
         const eligibleFor = (slot, cur) => { const base = slot.replace(/\d$/,""); return myPlayers.filter(p=>!p.locked && !undraftable(p) && !p.onBye && (base==="FLEX"?FLEX.includes(p.pos):p.pos===base) && (!starterNs.has(p.n) || (cur && p.n===cur.n))).sort((a,b)=>(b.mu||0)-(a.mu||0)); };
-        h += "<div class='muted' style='margin:8px 0 2px'>Swap any of <b>your</b> slots to test a different starter — the edge, win odds and chart update instantly. Started/finished games are locked."+(custom?" <button class='tb' id='resetLineup' style='margin-left:6px'>reset to optimal</button>":"")+"</div>";
+        h += "<div class='muted' style='margin:8px 0 2px'>Try a different starter in any dropdown."+(custom?" <button class='tb' id='resetLineup' style='margin-left:6px'>reset to optimal</button>":"")+"</div>";
         h += "<div class='tbl'><div class='gm'><div class='hrow'><span>Slot</span><span>You</span><span class='num'>Pts</span><span>Them</span><span class='num'>Pts</span><span class='ctr' title='Chance your player outscores theirs at this slot'>Edge</span></div>";
         const ptCell = ptsCell; // number + ✓ FINAL / ● LIVE / PROJ pill, shared with Lineup + Scoreboard
         mine.slots.forEach((s1,i)=>{
@@ -1583,7 +1583,7 @@
             + "<span class='c'>"+(s2.p?esc(s2.p.name)+(s2.p.injLive&&s2.p.injLive!=="ACT"?" <span class='bad'>"+esc(s2.p.injLive)+"</span>":""):"<span class='muted'>— empty —</span>")+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
             + "<span class='c' style='text-align:center'>"+(epct===""?"":"<span class='tag edge "+cls+"'>"+epct+"%</span>")+"</span></div>";
         });
-        h += "</div></div><div class='muted' style='margin-top:6px'><span class='st st-final'>✓ FINAL</span> game over, real score · <span class='st st-live'>LIVE</span> game running, number = points so far + rest of projection · <span class='st st-pre'>PROJ</span> not started, kickoff shown. Started players are locked to their real lineup; every unstarted slot shows their <b>best possible</b> option. Edge = chance your player outscores theirs at that slot.</div>";
+        h += "</div></div>"; // pills: ✓ FINAL real score · LIVE so-far + rest of proj · PROJ kickoff; locked = real lineup, unstarted = best option; Edge = P(mine > theirs)
         h += slotEdgeChart(mine, theirs);
         const wps = winProbSeries(mine, theirs, { home: cur.home ? R.me : cur.opp, away: cur.home ? cur.opp : R.me, meIsHome: !!cur.home });
         if (wps.length >= 2) h += winProbChart(wps);
@@ -1647,7 +1647,7 @@
     const LA = sbLineup(A, key), LB = sbLineup(B, key);
     const away = home===A ? B : A;
     let h = "<div class='panel sb-game' data-a='"+esc(A)+"' data-b='"+esc(B)+"'><h2>"+sbName(A)+" vs "+sbName(B)+"</h2>";
-    h += "<div class='muted' style='margin-bottom:6px'>"+esc(away)+" at "+esc(home)+" · "+esc(A)+" <b>"+sbRecord(A)+"</b> · "+esc(B)+" <b>"+sbRecord(B)+"</b>"+(A===R.me||B===R.me ? " · your game — the what-if editor is on the Matchup tab" : "")+"</div>";
+    h += "<div class='muted' style='margin-bottom:6px'>"+esc(away)+" at "+esc(home)+" · "+esc(A)+" <b>"+sbRecord(A)+"</b> · "+esc(B)+" <b>"+sbRecord(B)+"</b>"+"</div>";
     if (P){
       const aTot = sbTot(LA), bTot = sbTot(LB), pw = sbWinProb(LA, LB), pct = Math.round(pw*100);
       const anyLive = LA.slots.concat(LB.slots).some(x=>played(x.p));
@@ -1659,7 +1659,7 @@
         + "</div>"
         + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
         + (anyLive ? "<div class='prog-row'><span><b>"+esc(A)+"</b> "+progLine(LA)+"</span><span><b>"+esc(B)+"</b> "+progLine(LB)+"</span></div>" : "")
-        + "<span class='muted'>"+(anyLive?"Score = real points from finished games + live games so far + projections for the rest. The edge and odds tighten as games finish.":"From both lineups' predicted totals and every player's usual week-to-week swing. "+(pct>=60||pct<=40?"A clear edge, not a lock.":"A genuine coin flip."))+"</span></div>";
+        + "</div>"; // score = final + live-so-far + projected rest; odds from both lineups' totals and per-player swing
       h += "<div class='tbl'><div class='gm'><div class='hrow'><span>Slot</span><span class='tn' title='"+esc(A)+"'>"+esc(A)+"</span><span class='num'>Pts</span><span class='tn' title='"+esc(B)+"'>"+esc(B)+"</span><span class='num'>Pts</span><span class='ctr' title='Chance "+esc(A)+"&#39;s player outscores "+esc(B)+"&#39;s at this slot'>Edge</span></div>";
       const ptCell = ptsCell; // number + ✓ FINAL / ● LIVE / PROJ pill, shared with Lineup + Matchup
       const nameCell = p => !p ? "<span class='muted'>— empty —</span>" : "<b>"+esc(p.name)+"</b>"+(p.injLive&&p.injLive!=="ACT"?" <span class='bad'>"+esc(p.injLive)+"</span>":"")+(p.locked?" <span class='tag warn'>locked</span>":"");
@@ -1673,8 +1673,8 @@
           + "<span class='c'>"+nameCell(s2.p)+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
           + "<span class='c' style='text-align:center'>"+(epct===""?"":"<span class='tag edge "+cls+"'>"+epct+"%</span>")+"</span></div>";
       });
-      h += "</div></div><div class='muted' style='margin-top:6px'><span class='st st-final'>✓ FINAL</span> game over, real score · <span class='st st-live'>LIVE</span> game running, number = points so far + rest of projection · <span class='st st-pre'>PROJ</span> not started, kickoff shown. Started players are locked to their real lineup; every unstarted slot shows that team's <b>best possible</b> option. Edge = chance "+esc(A)+"'s player outscores "+esc(B)+"'s at that slot.</div>";
-      h += "<details class='sb-charts' style='margin-top:8px'><summary>Edge by slot + live win probability charts</summary>";
+      h += "</div></div>"; // pills: ✓ FINAL real score · LIVE so-far + rest of proj · PROJ kickoff; locked = real lineup, unstarted = best option; Edge = P(A's player > B's)
+      h += "<details class='sb-charts' style='margin-top:8px'><summary>Charts</summary>";
       h += slotEdgeChart(LA, LB, {a:A, b:B});
       const wps = winProbSeries(LA, LB);
       if (wps.length >= 2) h += winProbChart(wps, {a:A, b:B});
@@ -1687,7 +1687,7 @@
       h += "</div></div>";
     }
     const tsA = teamSeason(A), met = (tsA?tsA.rows:[]).filter(r=>r.opp===B);
-    if (met.length) h += "<div class='muted' style='margin-top:8px'><b>Head-to-head this season:</b> "+met.map(r=>"Week "+r.w+" "+resTag(r.res)+" "+f1(r.pf)+" – "+f1(r.pa)+" ("+esc(A)+" "+(r.home?"vs":"at")+" "+esc(B)+")").join(" · ")+"</div>";
+    if (met.length) h += "<div class='muted' style='margin-top:8px'><b>Head-to-head this season:</b> "+met.map(r=>"Week "+r.w+" "+resTag(r.res)+" "+f1(r.pf)+" – "+f1(r.pa)).join(" · ")+"</div>";
     else h += "<div class='muted' style='margin-top:8px'>First meeting of the season.</div>";
     return h + "</div>";
   }
@@ -1705,7 +1705,8 @@
     games.sort((x,y)=>(isMine(y)?1:0)-(isMine(x)?1:0));
     const pairs = games.map(r=>{ const A = r.away===R.me ? R.me : r.home, B = A===r.home ? r.away : r.home; return { A, B, home:r.home }; });
     let h = "<div class='panel'><h2>Week "+wk+" — every matchup</h2>";
-    h += "<div class='muted' style='margin-bottom:6px'>"+(P ? "Projected totals and win odds for all "+pairs.length+" games this week; the first-named team owns the edge and the odds. Live points take over as games kick off. Every other team's lineup is exactly as its manager has it set on ESPN right now (yours is your plan from the Matchup tab)." : "Live projections unavailable — lineups below by consensus rank, no odds.")+"</div>";
+    // odds belong to the first-named team; other lineups = as set on ESPN, mine = Matchup-tab plan
+    if (!P) h += "<div class='muted' style='margin-bottom:6px'>Live projections unavailable — no odds.</div>";
     if (P){
       h += "<div class='tbl'><div class='gb'><div class='hrow'><span>Team</span><span class='num'>Proj</span><span class='ctr'>Win</span><span class='ctr'>Win</span><span class='num'>Proj</span><span>Team</span></div>";
       pairs.forEach(g=>{
@@ -1714,7 +1715,7 @@
       });
       h += "</div></div>";
     }
-    if (sat.length) h += "<div class='muted' style='margin-top:8px'><b>"+sat.map(sbName).join(", ")+"</b> sit"+(sat.length>1?"":"s")+" this week (9 teams, one is the odd team out) — no head-to-head, and the points scored count for nothing.</div>";
+    if (sat.length) h += "<div class='muted' style='margin-top:8px'><b>"+sat.map(sbName).join(", ")+"</b> sit"+(sat.length>1?"":"s")+" this week.</div>";
     h += "</div>";
     pairs.forEach(g=>{ h += sbPanel(g.A, g.B, g.home, key); });
     el.innerHTML = h;

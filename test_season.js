@@ -1100,7 +1100,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(T.scoringRank(ME).rank === 1, "fixture: top average score ranks 1st");
   let mtxt = d.getElementById("tab-matchup").textContent;
   assert(new RegExp("Week 3 — at " + OPP.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(mtxt), "matchup header names the week and opponent (away game)");
-  assert(/win odds/.test(mtxt) && /%/.test(mtxt), "win odds rendered from both projected totals");
+  assert(/Win probability/i.test(mtxt) && /%/.test(mtxt), "win odds rendered from both projected totals");
   const mrows = [...d.querySelectorAll("#tab-matchup .gm .row.grid")];
   assert(mrows.length === 9, "head-to-head compares all 9 slots");
   // Bye-aware (Week 8 2026: the opponent had six players on bye → WR2/DST/K empty): the expected count is the number
@@ -1191,7 +1191,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(sbPanels[0].dataset.a === ME && sbPanels[0].dataset.b === OPP, "fixture: my game comes first with me as side A even though I'm the away team");
   assert(sbPanels[1].dataset.a === T2 && sbPanels[1].dataset.b === T3, "fixture: other games put the home team as side A");
   assert(/Week 3 — every matchup/.test(sbEl().textContent), "fixture: header names the week");
-  assert(new RegExp(SAT + " sits this week").test(sbEl().textContent) && /count for nothing/.test(sbEl().textContent), "fixture: the sitting team is named and its points marked as not counting");
+  assert(new RegExp(SAT + " sits this week").test(sbEl().textContent), "fixture: the sitting team is named as sitting");
   assert([...sbEl().querySelectorAll(".sb-sum")].length === 2, "fixture: overview table lists both games");
   sbPanels.forEach(pn => {
     const rows = [...pn.querySelectorAll(".gm .row.grid")];
