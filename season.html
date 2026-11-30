@@ -704,10 +704,11 @@
   // Points cell: the number reads differently per state (white when banked, gold while projected) and carries the pill.
   // While live the running score + clock sit beside it so "18.3" is never mistaken for points already scored.
   function ptsCell(p){ if (!p || !P || p.mu==null) return ""; const ls = liveState(p), sf = p.actual!=null ? p.actual.toFixed(1) : "0";
-    if (ls==="final") return "<span class='proj pts-final'>"+effPts(p).toFixed(1)+"</span> "+stPill(p);
-    if (ls==="live") return "<span class='proj' title='"+sf+" so far — projected to finish "+effPts(p).toFixed(1)+"'>"+effPts(p).toFixed(1)+"</span> "+stPill(p)+" <span class='sofar'>"+sf+" so far"+(p.game&&p.game.status?" · "+esc(p.game.status):"")+"</span>";
+    if (ls==="final"){ const d = effPts(p)-p.mu; return "<span class='proj pts-final'>"+effPts(p).toFixed(1)+"</span> "+stPill(p)+" <span class='sofar'><span class='"+(d>=0?"good":"bad")+"'>"+(d>=0?"+":"−")+Math.abs(d).toFixed(1)+"</span> vs "+p.mu.toFixed(1)+" proj</span>"; }
+    if (ls==="live") return "<span class='proj' title='"+sf+" so far — projected to finish "+effPts(p).toFixed(1)+"'>"+effPts(p).toFixed(1)+"</span> "+stPill(p)+" <span class='sofar'>"+sf+" so far · "+p.mu.toFixed(1)+" proj"+(p.game&&p.game.status?" · "+esc(p.game.status):"")+"</span>";
     return "<span class='proj pts-pre'>"+p.mu.toFixed(1)+"</span> "+stPill(p); }
   // "6 final · 2 live · 1 to play" for one side of a matchup — how much of the score is real yet.
+  function preTot(L){ return L.slots.reduce((t,x)=>t+(x.p&&x.p.mu!=null?x.p.mu:0),0); } // pre-game projection, every slot
   function progLine(L){ let f=0,l=0,n=0; L.slots.forEach(x=>{ if (!x.p) return; const s=liveState(x.p); if (s==="final") f++; else if (s==="live") l++; else n++; });
     const b=[]; if (f) b.push("<span class='pts-final'>"+f+" final</span>"); if (l) b.push("<span class='live'>"+l+" live</span>"); if (n) b.push(n+" to play"); return "<span class='prog'>"+b.join(" · ")+"</span>"; }
   function pBeatsEff(a, b){ if (!a || !b) return null; const d = effPts(a)-effPts(b), s = Math.sqrt(effSd(a)**2 + effSd(b)**2); return s>0 ? phi(d/s) : (d>0?1:d<0?0:.5); }
@@ -1388,7 +1389,7 @@
       : num("<span class='proj'>"+p.mu.toFixed(1)+"</span>");
     const range = (!P || p.mu==null || liveState(p)) ? num("") : num(p.floor.toFixed(0)+"–"+p.ceil.toFixed(0));
     const roleTag = p.roleDoubt ? "<span class='tag warn' title='Role in doubt: FantasyPros still ranks him "+esc(p.roleDoubt.fp)+", but ESPN&#39;s live season projection puts him at "+esc(p.roleDoubt.espn)+" ("+p.roleDoubt.gap+" spots worse). Lost or shrinking role, or an injury the consensus hasn&#39;t priced. Until the two agree he is valued here at ROS #"+p.roleDoubt.rosEff+", not #"+p.ros+".'>role? "+esc(p.roleDoubt.espn)+"</span>" : "";
-    const status = roleTag+lensTag(p)+(p.onBye ? "<span class='tag bad'>BYE</span>" : "")+(p.noTeam ? "<span class='tag bad' title='Released by his NFL team; the live feed lists him as FA. Unusable until he signs somewhere.'>NO TEAM</span>" : "")+(P && p.locked ? "<span class='tag warn'>locked</span>" : "")+injBadge(p)+(extra||"");
+    const status = roleTag+lensTag(p)+(p.onBye ? "<span class='tag bad'>BYE</span>" : "")+(p.noTeam ? "<span class='tag bad' title='Released by his NFL team; the live feed lists him as FA. Unusable until he signs somewhere.'>NO TEAM</span>" : "")+(P && p.locked && !liveState(p) ? "<span class='tag warn'>locked</span>" : "")+injBadge(p)+(extra||"");
     const cells = {
       "Slot": "<span class='slot'>"+esc(slot||"")+"</span>",
       "Pos": posTag(p.pos),
@@ -1498,7 +1499,7 @@
     if (P){
       const total = slots.reduce((s,x)=>s+(x.p?effPts(x.p):0),0);
       const anyLive = slots.some(x=>liveState(x.p));
-      h += "<div class='muted' style='margin-top:8px'>"+(anyLive?"Live total: ":"Projected total for this lineup: ")+"<b>"+total.toFixed(1)+"</b></div>";
+      h += "<div class='muted' style='margin-top:8px'>"+(anyLive?"Live total: ":"Projected total for this lineup: ")+"<b>"+total.toFixed(1)+"</b>"+(anyLive?" · pre-game proj "+slots.reduce((t,x)=>t+(x.p&&x.p.mu!=null?x.p.mu:0),0).toFixed(1):"")+"</div>";
       const dec = decisions(me, slots, bench);
       const levNow = simLeverage();
       h += "<h3>Start/sit calls</h3><div class='muted' style='margin-bottom:6px'>Odds the bench man outscores the starter · under 35% hold · 35–55% coin flip · over 55% already swapped in."+(levNow!=null?" <b>Title stakes:</b> this win = "+pp(levNow)+" title odds.":"")+"</div>"; // swaps are priced in title odds via win-odds change, not raw points
@@ -1589,6 +1590,7 @@
           + "<span><div class='muted' style='"+lab+"'>Overall "+(anyLive?"live ":"")+"edge</div><b class='"+ecls+"' style='font-size:1.6rem'>"+(edge>=0?"+":"−")+Math.abs(edge).toFixed(1)+"</b></span>"
           + "<span><div class='muted' style='"+lab+"'>Win probability</div><b class='"+(pct>=55?"good":pct<=45?"bad":"warn")+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
           + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+myTot.toFixed(1)+"</b> <span class='muted'>"+esc(R.me)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+opTot.toFixed(1)+"</b> <span class='muted'>"+esc(cur.opp)+"</span></span>"
+          + (anyLive ? "<span><div class='muted' style='"+lab+"'>Pre-game proj</div><b style='font-size:1.1rem'>"+preTot(mine).toFixed(1)+"</b> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+preTot(theirs).toFixed(1)+"</b></span>" : "")
           + "</div>"
           + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
           + (anyLive ? "<div class='prog-row'><span><b>"+esc(R.me)+"</b> "+progLine(mine)+"</span><span><b>"+esc(cur.opp)+"</b> "+progLine(theirs)+"</span></div>" : "")
@@ -1607,11 +1609,11 @@
           const epct = pb==null ? "" : Math.round(pb*100);
           const cls = pb==null ? "" : pb>=0.55 ? "good" : pb<=0.45 ? "bad" : "warn";
           let youCell;
-          if (s1.p && s1.p.locked){ youCell = "<b>"+esc(s1.p.name)+"</b> <span class='tag warn'>locked</span>"; }
+          if (s1.p && s1.p.locked){ youCell = "<b>"+esc(s1.p.name)+"</b>"+(liveState(s1.p) ? "" : " <span class='tag warn'>locked</span>"); }
           else { const opts = eligibleFor(s1.slot, s1.p), list = (!s1.p || opts.some(p=>p.n===s1.p.n)) ? opts : [s1.p].concat(opts);
             youCell = list.length ? "<select class='pick' data-slot='"+esc(s1.slot)+"'>"+list.map(p=>"<option value='"+esc(p.name)+"'"+(s1.p&&p.n===s1.p.n?" selected":"")+">"+esc(p.name)+" · "+(p.mu!=null?p.mu.toFixed(1):"–")+(p.injLive&&p.injLive!=="ACT"?" ["+esc(p.injLive)+"]":"")+"</option>").join("")+"</select>" : "<span class='bad'>— empty —</span>";
             if (s1.p && s1.p.injLive && s1.p.injLive!=="ACT") youCell += " <span class='bad'>"+esc(s1.p.injLive)+"</span>"; }
-          h += "<div class='row grid'><span class='slot'>"+esc(s1.slot)+"</span>"
+          h += "<div class='row grid'"+(s1.p && s1.p.locked ? " data-locked='1'" : "")+"><span class='slot'>"+esc(s1.slot)+"</span>"
             + "<span class='c'>"+youCell+"</span><span class='c num'>"+ptCell(s1.p)+"</span>"
             + "<span class='c'>"+(s2.p?esc(s2.p.name)+(s2.p.injLive&&s2.p.injLive!=="ACT"?" <span class='bad'>"+esc(s2.p.injLive)+"</span>":""):"<span class='muted'>— empty —</span>")+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
             + "<span class='c' style='text-align:center'>"+(epct===""?"":"<span class='tag edge "+cls+"'>"+epct+"%</span>")+"</span></div>";
@@ -1689,13 +1691,14 @@
         + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Live ":"")+"edge · "+esc(A)+"</div><b class='"+ecls+"' style='font-size:1.6rem'>"+(edge>=0?"+":"−")+Math.abs(edge).toFixed(1)+"</b></span>"
         + "<span><div class='muted' style='"+lab+"'>Win probability · "+esc(A)+"</div><b class='sb-wp "+(pct>=55?"good":pct<=45?"bad":"warn")+"' data-wp='"+pct+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
         + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+aTot.toFixed(1)+"</b> <span class='muted'>"+esc(A)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+bTot.toFixed(1)+"</b> <span class='muted'>"+esc(B)+"</span></span>"
+        + (anyLive ? "<span><div class='muted' style='"+lab+"'>Pre-game proj</div><b style='font-size:1.1rem'>"+preTot(LA).toFixed(1)+"</b> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+preTot(LB).toFixed(1)+"</b></span>" : "")
         + "</div>"
         + "<div class='row' style='border:0;padding:2px 0 0'><span class='bar' style='max-width:300px'><i style='width:"+pct+"%'></i></span></div>"
         + (anyLive ? "<div class='prog-row'><span><b>"+esc(A)+"</b> "+progLine(LA)+"</span><span><b>"+esc(B)+"</b> "+progLine(LB)+"</span></div>" : "")
         + "</div>"; // score = final + live-so-far + projected rest; odds from both lineups' totals and per-player swing
       h += "<div class='tbl'><div class='gm'><div class='hrow'><span>Slot</span><span class='tn' title='"+esc(A)+"'>"+esc(A)+"</span><span class='num'>Pts</span><span class='tn' title='"+esc(B)+"'>"+esc(B)+"</span><span class='num'>Pts</span><span class='ctr' title='Chance "+esc(A)+"&#39;s player outscores "+esc(B)+"&#39;s at this slot'>Edge</span></div>";
       const ptCell = ptsCell; // number + ✓ FINAL / ● LIVE / PROJ pill, shared with Lineup + Matchup
-      const nameCell = p => !p ? "<span class='muted'>— empty —</span>" : "<b>"+esc(p.name)+"</b>"+(p.injLive&&p.injLive!=="ACT"?" <span class='bad'>"+esc(p.injLive)+"</span>":"")+(p.locked?" <span class='tag warn'>locked</span>":"");
+      const nameCell = p => !p ? "<span class='muted'>— empty —</span>" : "<b>"+esc(p.name)+"</b>"+(p.injLive&&p.injLive!=="ACT"?" <span class='bad'>"+esc(p.injLive)+"</span>":"")+(p.locked && !liveState(p)?" <span class='tag warn'>locked</span>":"");
       LA.slots.forEach((s1,i)=>{
         const s2 = LB.slots[i]||{p:null};
         const pb = s1.p&&s2.p ? pBeatsEff(s1.p,s2.p) : null;

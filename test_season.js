@@ -1160,10 +1160,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     assert(picks.every(s => s.dataset.slot && s.options.length >= 1), "every unstarted-slot dropdown lists at least its current starter (" + picks.length + " editable slots; 0 is valid once every game has locked)");
     // no dropdown may offer a player who is already starting in another slot (locked or picked elsewhere)
     const startingElsewhere = self => [...mu.querySelectorAll(".gm select.pick")].filter(s => s !== self).map(s => s.value)
-      .concat([...mu.querySelectorAll(".gm .row.grid")].filter(r => !r.querySelector("select.pick") && /\blocked\b/.test(r.textContent)).map(r => { const b = r.querySelector("b"); return b ? b.textContent.trim() : ""; }));
+      .concat([...mu.querySelectorAll(".gm .row.grid")].filter(r => !r.querySelector("select.pick") && r.hasAttribute("data-locked")).map(r => { const b = r.querySelector("b"); return b ? b.textContent.trim() : ""; }));
     assert(picks.every(sel => { const others = startingElsewhere(sel); return [...sel.options].map(o => o.value).filter(v => v !== sel.value).every(v => !others.includes(v)); }), "no slot dropdown (FLEX included) offers a player already starting in another slot");
     // a started/locked player is shown fixed, never as an editable dropdown
-    const lockedSlots = [...mu.querySelectorAll(".gm .row.grid")].filter(r => /\blocked\b/.test(r.textContent));
+    const lockedSlots = [...mu.querySelectorAll(".gm .row.grid")].filter(r => r.hasAttribute("data-locked")); // the tag itself hides once a FINAL/LIVE pill is on the row
     assert(lockedSlots.every(r => !r.querySelector("select.pick")), "started games are locked — no dropdown on a kicked-off slot");
     // swapping a starter re-renders the whole matchup (table + chart + odds) around the pick
     const flexSel = picks.find(s => s.dataset.slot === "FLEX") || picks.find(s => s.options.length > 1);
