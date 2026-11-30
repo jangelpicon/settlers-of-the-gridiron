@@ -1452,11 +1452,12 @@
     const me = myTeam();
     const key = lineupKey();
     const { slots, bench, pinned } = lockAwareLineup(me, key);
-    let h = (satThisWeek() ? "<div class='suggest'>🛋️ <b>You sit this week (Week "+S.week+")</b> — 9 teams, one sits, no head-to-head and nothing to set. The lineup below is for reference; your score counts for nothing this week.</div>" : "")
+    let h = (satThisWeek() ? "<div class='suggest'>🛋️ <b>You sit this week (Week "+S.week+")</b> — no matchup, score counts for nothing.</div>" : "")
       + "<div class='panel'><h2>Week "+S.week+" — start these</h2><div class='muted' style='margin-bottom:6px'>"+
-      (pinned ? "Games have kicked off: <b>locked players are shown where your ESPN lineup actually has them</b> (a locked starter stays started even if he got hurt mid-game — that decision is already spent). Only players whose games haven't started are still optimized by predicted points."
-       : P ? "Best lineup by <b>predicted points</b>. The gray line under each player is the receipt: every step from the raw projections to his number."
-         : "Best lineup by this week's consensus ranks (live projections unavailable).")+" Bye-week and OUT/IR players are automatically benched"+(pinned?" (unless already locked in)":"")+".</div>";
+      // locked = real ESPN slot (a hurt locked starter stays started, decision spent); unstarted slots re-optimized; bye/OUT/IR benched unless locked
+      (pinned ? "Games have kicked off: locked players are shown where your ESPN lineup actually has them; the rest is optimized."
+       : P ? "Best lineup by predicted points."
+         : "Best lineup by consensus ranks (projections unavailable).")+"</div>";
     h += "<div class='tbl'><div class='gs'>"+playerHeader(true);
     slots.forEach(s=>{ h += "<div class='row grid start'>"+(s.p ? playerLine(s.p, "", s.slot, true)+projDetail(s.p) : "<span class='slot'>"+s.slot+"</span><span class='bad' style='grid-column:2 / -1'>— nobody available — grab a streamer on the Waivers tab</span>")+"</div>"; });
     h += "</div></div><h3>Bench</h3><div class='tbl'><div class='gs'>"+playerHeader(true);
@@ -1465,10 +1466,10 @@
     if (P){
       const total = slots.reduce((s,x)=>s+(x.p?effPts(x.p):0),0);
       const anyLive = slots.some(x=>liveState(x.p));
-      h += "<div class='muted' style='margin-top:8px'>"+(anyLive?"Live projected total (actual so far plus the rest of each in-progress game, projections for games not yet started): ":"Projected total for this lineup: ")+"<b>"+total.toFixed(1)+"</b> points.</div>";
+      h += "<div class='muted' style='margin-top:8px'>"+(anyLive?"Live total: ":"Projected total for this lineup: ")+"<b>"+total.toFixed(1)+"</b></div>";
       const dec = decisions(me, slots, bench);
       const levNow = simLeverage();
-      h += "<h3>Start/sit calls</h3><div class='muted' style='margin-bottom:6px'>Chance a bench player outscores the starter he would replace. Under 35% = leave it alone; 35–55% = genuine coin flip, check Sunday-morning news; over 55% = the tool already swapped him in."+(levNow!=null?" <b>Title stakes this week:</b> a win is worth "+pp(levNow)+" of title odds over a loss, so each swap is also priced in title odds (via its change to your win odds — what matters is beating this opponent, not raw points).":"")+"</div>";
+      h += "<h3>Start/sit calls</h3><div class='muted' style='margin-bottom:6px'>Odds the bench man outscores the starter · under 35% hold · 35–55% coin flip · over 55% already swapped in."+(levNow!=null?" <b>Title stakes:</b> this win = "+pp(levNow)+" title odds.":"")+"</div>"; // swaps are priced in title odds via win-odds change, not raw points
       if (!dec.length) h += "<div class='muted'>No bench player is close to a starter.</div>";
       else h += "<div class='tbl'><div class='gd'><div class='hrow'><span title='Chance the bench player outscores the starter'>Odds</span><span>Bench player (proj ± swing)</span><span>Starter he'd replace (proj ± swing)</span><span></span><span>Verdict</span></div>";
       dec.forEach(d=>{
@@ -1487,17 +1488,17 @@
         if (!wrs.length) return;
         const wr1 = info({name:wrs[0].name, pos:"WR", team:wrs[0].team});
         if (!["O","IR","SUSP","D"].includes(wr1.injLive)) return;
-        h += "<div class='suggest'>🚨 <b class='hl'>"+esc(qb.name)+" alert:</b> his No.1 receiver <b>"+esc(wr1.name)+"</b> is "+esc(wr1.injLive==="O"?"OUT":wr1.injLive)+(wr1.injNote?" ("+esc(wr1.injNote)+")":"")+". This week's projections already include it, but his rest-of-season rank reprices slowly — expect it to drop at the next rankings refresh, and check the QB list on the Waivers tab for a season-long upgrade.</div>";
+        h += "<div class='suggest'>🚨 <b class='hl'>"+esc(qb.name)+" alert:</b> his No.1 receiver <b>"+esc(wr1.name)+"</b> is "+esc(wr1.injLive==="O"?"OUT":wr1.injLive)+(wr1.injNote?" ("+esc(wr1.injNote)+")":"")+". ROS rank reprices at the next refresh — see the QB list on Waivers.</div>";
       });
       const risky = slots.filter(s=>s.p && s.p.pPlay<1 && s.p.pPlay>0).map(s=>s.p);
-      if (risky.length) h += "<div class='suggest'>⚠️ <b class='hl'>Injury watch:</b> "+risky.map(p=>esc(p.name)+" ("+esc(p.injLive)+(p.injNote?", "+esc(p.injNote):"")+", "+Math.round(p.pPlay*100)+"% to play, "+esc(kickText(p.game))+")").join("; ")+". Check the inactives list ~90 minutes before kickoff; if he's out, the bench alternative above is the swap.</div>";
+      if (risky.length) h += "<div class='suggest'>⚠️ <b class='hl'>Injury watch:</b> "+risky.map(p=>esc(p.name)+" ("+esc(p.injLive)+(p.injNote?", "+esc(p.injNote):"")+", "+Math.round(p.pPlay*100)+"% to play, "+esc(kickText(p.game))+")").join("; ")+".</div>"; // inactives ~90 min pre-kick; the bench alternative above is the swap
     } else {
       // close calls by rank (fallback)
       const flexStart = slots.filter(s=>s.p && FLEX.includes(s.p.pos)).map(s=>s.p);
       const flexBench = bench.filter(p=>FLEX.includes(p.pos) && p.wkRank!=null && !p.onBye && !undraftable(p)).sort((a,b)=>a.wkRank-b.wkRank);
       const worstStarter = flexStart.slice().sort((a,b)=>b.wkRank-a.wkRank)[0];
       if (worstStarter && flexBench[0] && flexBench[0].wkRank - worstStarter.wkRank <= 8){
-        h += "<div class='suggest'>⚖️ <b class='hl'>Close call:</b> "+esc(flexBench[0].name)+" (wk #"+flexBench[0].wkRank+") is within a few spots of "+esc(worstStarter.name)+" (wk #"+worstStarter.wkRank+"). Check Sunday-morning news before locking.</div>";
+        h += "<div class='suggest'>⚖️ <b class='hl'>Close call:</b> "+esc(flexBench[0].name)+" (wk #"+flexBench[0].wkRank+") is within a few spots of "+esc(worstStarter.name)+" (wk #"+worstStarter.wkRank+").</div>";
       }
     }
     h += "</div>";
@@ -1514,12 +1515,12 @@
     if (!ts || !ts.rows.length) return "<div class='muted'>No completed weeks yet.</div>";
     const sr = scoringRank(ts.team);
     const luck = ts.expWins!=null ? Math.round((ts.wins - ts.expWins)*10)/10 : null;
-    const luckTxt = luck==null ? "" : luck>=0.5 ? "the schedule has been kind: the scores deserved ~"+ts.expWins+" wins, the record shows "+ts.wins
-      : luck<=-0.5 ? "better than the record: the scores deserved ~"+ts.expWins+" wins, the record only shows "+ts.wins
-      : "record matches the scores (~"+ts.expWins+" deserved wins)";
-    const formTxt = ts.form==null ? "" : ts.form>=5 ? "<span class='good'>trending up (+"+f1(ts.form)+" last 2 weeks vs season average)</span>"
-      : ts.form<=-5 ? "<span class='bad'>trending down ("+f1(ts.form)+" last 2 weeks vs season average)</span>"
-      : "steady ("+(ts.form>=0?"+":"")+f1(ts.form)+" last 2 vs average)";
+    const luckTxt = luck==null ? "" : luck>=0.5 ? "lucky: deserved ~"+ts.expWins+" wins, has "+ts.wins
+      : luck<=-0.5 ? "unlucky: deserved ~"+ts.expWins+" wins, has "+ts.wins
+      : "record matches the scores (~"+ts.expWins+" deserved)";
+    const formTxt = ts.form==null ? "" : ts.form>=5 ? "<span class='good'>trending up (+"+f1(ts.form)+" last 2 wks)</span>"
+      : ts.form<=-5 ? "<span class='bad'>trending down ("+f1(ts.form)+" last 2 wks)</span>"
+      : "steady ("+(ts.form>=0?"+":"")+f1(ts.form)+" last 2 wks)";
     let h = "<h3>"+esc(ts.team)+(isMe?" 🐑":"")+"</h3>";
     h += "<div class='muted' style='margin-bottom:6px'><b>"+ts.wins+"–"+ts.losses+(ts.ties?"–"+ts.ties:"")+"</b>"
       + (sr ? " · scores "+sr.rank+(sr.rank===1?"st":sr.rank===2?"nd":sr.rank===3?"rd":"th")+" of "+sr.of : "")
@@ -1598,9 +1599,9 @@
       // Scoring trend framed around this week's opponent: you gold, them blue, the pack behind.
       const mFrame = scoreFrame();
       if (mFrame.wks.length >= 2){
-        const pn = mFrame.projWeek ? " Wk "+mFrame.projWeek+" is this week's live projection." : "";
+        const pn = mFrame.projWeek ? " Wk "+mFrame.projWeek+" = live projection." : "";
         h += "<div class='panel'><h2>Scoring trend — you vs "+esc(cur.opp)+"</h2>";
-        h += lineChart("Points per week", "Weekly scores. Gold = you, blue = "+esc(cur.opp)+", the pack = the rest of the league — hover any line to name it."+pn, scoreSeries(cur.opp, false), mFrame.wks);
+        h += lineChart("Points per week", "Gold = you, blue = "+esc(cur.opp)+"."+pn, scoreSeries(cur.opp, false), mFrame.wks);
         h += "</div>";
       }
     } else if (cur && !cur.opp){
@@ -1833,9 +1834,9 @@
       g += "<text x='"+(good?cx+w+6:cx-w-6).toFixed(1)+"' y='"+(y+rh/2+1).toFixed(1)+"' text-anchor='"+(good?"start":"end")+"' font-size='10.5' font-weight='700' fill='"+col+"'>"+(good?"+":"−")+Math.abs(r.adv)+"</text>";
       g += "<text x='"+(W-Rm+12)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10' fill='var(--muted)'>"+esc(trim(r.name))+" <tspan fill='var(--text)'>#"+r.mine+"</tspan> vs #"+r.lg+"</text>"; });
     const holes = rows.filter(r=>r.adv<0).sort((a,b)=>a.adv-b.adv), strong = rows.filter(r=>r.adv>0).sort((a,b)=>b.adv-a.adv);
-    const sum = holes.length ? "Biggest hole: <b class='bad'>"+esc(holes[0].slot)+"</b> ("+esc(holes[0].name)+", #"+holes[0].mine+" vs #"+holes[0].lg+")"+(strong.length?" · strongest: <b class='good'>"+esc(strong[0].slot)+"</b> ("+esc(strong[0].name)+")":"")+". Aim waivers and trades at the red bars."
+    const sum = holes.length ? "Biggest hole: <b class='bad'>"+esc(holes[0].slot)+"</b> ("+esc(holes[0].name)+", #"+holes[0].mine+" vs #"+holes[0].lg+")"+(strong.length?" · strongest: <b class='good'>"+esc(strong[0].slot)+"</b> ("+esc(strong[0].name)+")":"")+"."
       : "Every starting slot is at or above the league median — trade and claim for value, not need.";
-    return "<div class='panel'><h2>Your roster vs the league</h2><div class='muted' style='margin-bottom:6px'>Each starting slot against the median team's starter there — <span style='color:"+GOOD+"'>green = you're ahead</span>, <span style='color:"+BAD+"'>red = a hole to fill</span> (rest-of-season rank). "+sum+"</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Roster edges'>"+g+"</svg></div>";
+    return "<div class='panel'><h2>Your roster vs the league</h2><div class='muted' style='margin-bottom:6px'>Each slot vs the median team's starter (ROS rank) · <span style='color:"+GOOD+"'>green ahead</span> · <span style='color:"+BAD+"'>red hole</span>. "+sum+"</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Roster edges'>"+g+"</svg></div>";
   }
   function needsStrip(N){
     if (!N.needs.length && !N.depth.length) return "<div class='suggest'>✅ <b class='hl'>Your needs:</b> every starting slot is at or above the league median and every position has bench cover. Trade and claim for value, not need.</div>";
@@ -2317,7 +2318,7 @@
         + (byes.length ? " <b>Heads-up:</b> "+esc(byes.join(", "))+" on bye next week." : "")
         + fold("why", "A this-week streamer buys you nothing, and next week's projections aren't in yet. Season-long claims below still apply."+(byes.length ? " Claim a replacement for "+esc(byes.join(", "))+" after Tuesday's refresh, when next week's numbers load." : " Next week's streamer call comes with Tuesday's refresh."))+"</div>";
     }
-    if (!sugg.length && !streamC.length && !holeRows.length) h += "<div class='muted'>Nothing on the wire is a clear season-long upgrade over your bench, and your K/DST are fine this week. Good sign.</div>";
+    if (!sugg.length && !streamC.length && !holeRows.length) h += "<div class='muted'>Nothing on the wire beats your bench; K/DST fine this week.</div>";
     if (!sugg.length && !streamC.length && !holeRows.length) streamHolds.filter(st=>st.verdict==="hold").forEach(st=>{ h += "<div class='suggest'>✋ <b>"+(st.unit ? "Hold "+esc(st.unit.name) : "No "+st.pos+" rostered")+"</b> ("+st.pos+(st.unit && st.unit.posRank?", "+esc(st.unit.posRank)+" for the season":"")+")"+fold("why", esc(st.reason))+"</div>"; });
     if (sugg.length || streamC.length || holeRows.length){
       h += "<div style='margin-bottom:6px'><b>Your claim sheet — enter exactly this in ESPN, top to bottom.</b>"+fold("how to read it", "Same shape as ESPN's Pending Waiver Claims: one row per claim, priority order, add + drop. A <b>backup</b> row re-tries the same add with the next drop, for when the first drop is already gone; a row without a backup simply fails if its drop is taken — that's fine and by design. Holes first (this week, then next week's byes), then season-long upgrades, then weekly K/DST streams.")+"</div>";
@@ -2328,7 +2329,7 @@
       const player = (p, dropSide) => "<b"+(dropSide?"":" class='hl'")+">"+esc(p.name)+"</b>, "+esc(p.team||"?")+" "+p.pos+" <span class='muted'>(ROS "+(p.ros!=null?"#"+p.ros:"unranked")+lensNote(p)+(p.seasonProj!=null?", "+p.seasonProj.toFixed(0)+" season pts":"")+claimInj(p)+")</span>";
       const openN = openSpots(me);
       if (openN>0){ const mv = irMoves(me);
-        h += "<div class='suggest'>🟢 <b>You have "+openN+" open roster spot"+(openN>1?"s":"")+"</b> ("+activeCount(me)+" of "+ROSTER_ACTIVE+" filled"+(mv.length?", IR slot empty":"")+") — the first claim is free, nobody has to be dropped."+(mv.length?" <b>Step 0: move "+mv.map(p=>esc(p.name)+" (OUT"+(p.injNote?", "+esc(p.injNote):"")+")").join(" and ")+" to your IR slot</b>":"")
+        h += "<div class='suggest'>🟢 <b>You have "+openN+" open roster spot"+(openN>1?"s":"")+"</b> ("+activeCount(me)+" of "+ROSTER_ACTIVE+" filled"+(mv.length?", IR slot empty":"")+") — first claim is free."+(mv.length?" <b>Step 0: move "+mv.map(p=>esc(p.name)+" (OUT"+(p.injNote?", "+esc(p.injNote):"")+")").join(" and ")+" to your IR slot</b>":"")
           + fold("why", (mv.length?"The IR move is what opens "+(mv.length>1?"these spots":"this spot")+"; ESPN rejects a no-drop claim until it's done. ":"")+"Priority 1 is the best player on the wire for the rest of the season; the backups below it fire only if he's taken. Fill the spot: an empty slot scores zero.")+"</div>"; }
       // Hole rows first. Alternates are same-drop backups: ESPN runs them only if the man above is taken.
       const holeLine = f => "<b class='hl'>"+esc(f.name)+"</b>, "+esc(f.team||"?")+" "+f.pos+" <span class='muted'>("+(f.mu!=null?f.mu.toFixed(1)+" proj this week · ":"")+"ROS "+(f.ros!=null?"#"+f.ros:"unranked")+" · "+(byeDone(f)?"bye done":f.bye!=null?"bye W"+f.bye:"bye ?")+")</span>";
@@ -2391,7 +2392,7 @@
       h += "<h3>Your drop order</h3><div style='margin-bottom:6px'>"+fold("how the ladder works", "Least season-long value first — when a claim needs a roster spot, this is the sequence. Claim 1 costs #1; land a second add and it costs #2, and so on. Your kicker and defense only ever swap for another K/DST, your QB for a QB. A <b>starter</b> is the drop only when a free agent at his position would start over him and he's worth less for the season than anyone on your bench (the Kincaid/Juwan Johnson case) — otherwise he just slides to the bench and the drop comes from this ladder. Rest-of-season lens: a bench man who only starts this week because your regulars are on bye is still a bench man here, and the men on bye are not drops. <b>Scarcity guard:</b> your only bench player at a position never drops for a different position — depth you can't replace beats a player who'd never crack your lineup. <b>Next-week guard:</b> a bench man who starts next week (bye cover) is never the drop for an add who wouldn't take his place that week.")+"</div>";
       const dcounts = {}; dorder.forEach(p=>{ dcounts[p.pos]=(dcounts[p.pos]||0)+1; });
       dorder.forEach((p,i)=>{ h += "<div class='suggest'>➖ <b>#"+(i+1)+" "+esc(p.name)+"</b> <span class='muted'>"+p.pos+" · ROS "+(p.ros!=null?"#"+p.ros:"unranked")+lensNote(p)+(p.seasonProj!=null?" · "+p.seasonProj.toFixed(0)+" season pts":"")+(p.inj?" · "+esc(p.inj.code):"")+(p.bye!=null?" · bye "+p.bye:"")+"</span>"+(dcounts[p.pos]===1?" <span class='tag warn'>only "+p.pos+" on your bench — drops only for another "+p.pos+"</span>":"")+(isOut(p)?" <span class='tag warn'>OUT"+(p.injNote?" · "+esc(p.injNote):"")+" — zero this week"+(irMoves(me).includes(p)?"; park him on IR instead of dropping":"")+"</span>":"")+"</div>"; });
-      irHolders(me).forEach(p=>{ h += "<div class='suggest muted'>🩹 <b>"+esc(p.name)+"</b> holds your IR slot"+(p.injNote?" · "+esc(p.injNote):"")+" — not on the ladder: dropping him opens no roster spot (IR sits outside the 14). He goes only when the IR slot is needed.</div>"; });
+      irHolders(me).forEach(p=>{ h += "<div class='suggest muted'>🩹 <b>"+esc(p.name)+"</b> holds your IR slot"+(p.injNote?" · "+esc(p.injNote):"")+" · not a drop (IR sits outside the 14)</div>"; }); // goes only when the IR slot is needed
     }
     // One decoration for every rental row (shared by the all-positions list and the per-position tables): the lineup
     // tag (starts / starts only if X sits / bench), the instant-add warning, and — for skill positions that are not a
@@ -2422,14 +2423,14 @@
     h += "<h3>Top scorers this week (Week "+S.week+", RB / WR / TE / K / DST)"+(satThisWeek()?" — you sit this week, informational only":"")+"</h3><div style='margin-bottom:6px'>"+fold("how to read this", "The "+TOP_WEEK+" best this-week projections on the wire, every position except QB together, for when you need a streamer and don't care where he plays (QBs score the most and would bury the list — they get their own below). Only players who can still be added for this week (not on bye, not out, game not started). The tag says whether he'd start for you right now and over whom; \"Drop for him\" is the same ladder as everywhere else. One-week projection only — a season-long upgrade shows on the claim sheet above, not here.")+"</div>";
     const topList = (rows)=>{
       h += "<div class='tbl'><div class='gw'>"+waiverHeader();
-      if (!P) h += "<div class='row grid'><span class='muted' style='grid-column:1 / -1'>needs projections — weekly ranks are per position, so there is no cross-position order without predicted points</span></div>";
+      if (!P) h += "<div class='row grid'><span class='muted' style='grid-column:1 / -1'>needs projections</span></div>";
       else if (!rows.length) h += "<div class='row grid'><span class='muted' style='grid-column:1 / -1'>nobody on the wire can still be added for this week</span></div>";
       else waiverBoard(me, bench, rows).forEach(b=>{ h += waiverRow(b, rentalDecor(b)); });
       h += "</div></div>"; };
     topList(topScorersThisWeek(me, fa, wkey, false));
     h += "<h3>Top QBs this week (Week "+S.week+")</h3><div style='margin-bottom:6px'>"+fold("how to read this", "The "+TOP_WEEK_QB+" best this-week QB projections on the wire. Same rules as the list above; a QB only ever swaps for a QB.")+"</div>";
     topList(topScorersThisWeek(me, fa, wkey, true));
-    h += "<h3>One-week streamers (Week "+S.week+", by "+(P?"predicted points":"rank")+")"+(satThisWeek()?" — you sit this week, informational only":"")+"</h3><div style='margin-bottom:6px'>"+(satThisWeek()?"<div class='muted'><b>No claim to make this week:</b> you have no matchup, so a Week "+S.week+" streamer scores for nobody. Re-check after Tuesday's refresh for next week.</div>":"")+fold("how to read this", "Best this-week projection first. RB / WR / TE and QB rows are one-week rentals — the tag says if he'd <b>start for you now</b>, <b>only if your questionable starter sits</b>, or not at all. K / DST are meant to be streamed. The drop named is your least-valuable spare, never a reason to drop a season-long asset.")+"</div>";
+    h += "<h3>One-week streamers (Week "+S.week+", by "+(P?"predicted points":"rank")+")"+(satThisWeek()?" — you sit this week, informational only":"")+"</h3><div style='margin-bottom:6px'>"+(satThisWeek()?"<div class='muted'><b>You sit this week</b> — no streamer to claim; re-check Tuesday.</div>":"")+fold("how to read this", "Best this-week projection first. RB / WR / TE and QB rows are one-week rentals — the tag says if he'd <b>start for you now</b>, <b>only if your questionable starter sits</b>, or not at all. K / DST are meant to be streamed. The drop named is your least-valuable spare, never a reason to drop a season-long asset.")+"</div>";
     FLEX.forEach(pos=>{
       const starters = weekStarters(me, wkey).filter(s=>s.p.pos===pos);
       const yours = starters.length ? starters.map(s=>esc(s.p.name)+" ("+(P?s.p.mu.toFixed(1)+" proj":"wk #"+(s.p.wkRank!=null?s.p.wkRank:"–"))+(shaky(s.p)?", "+esc(s.p.injLive)+" · "+Math.round(s.p.pPlay*100)+"%":"")+(s.slot==="FLEX"?", in your FLEX":"")+")").join(", ") : "none this week — stream one";
@@ -2698,7 +2699,7 @@
       const sumCh = open.reduce((s,e)=>{ const st = tradeStats(e.team,e.give,e.get); return s==null||!st||st.dChamp==null ? null : s + st.dChamp; },0);
       const expAcc = open.reduce((s,e)=>{ const st = tradeStats(e.team,e.give,e.get); return s + (st?st.odds.p:0); },0);
       h += "<div class='muted' style='margin-top:6px'>If everything landed: "+(sumCh!=null?"title "+pp(sumCh)+" (sum of each deal alone) · ":"")+"+"+sumMy+" roster talent · expected acceptances "+expAcc.toFixed(1)+" of "+open.length+"</div>";
-      h += "<button class='tb tb-declined' id='declineAll'>All declined</button> <span class='muted'>marks every open proposal declined (each team's floor goes up accordingly)</span></div>";
+      h += "<button class='tb tb-declined' id='declineAll'>All declined</button> <span class='muted'>marks every open proposal declined</span></div>";
     }
     const N = teamNeeds();
     const me2 = myTeam(), preSlots = optimalLineup(me2, "ros").slots;
@@ -2726,7 +2727,7 @@
     };
     // ---- The plan: tiered, in the order to actually try them ----
     h += "<div class='panel'><h2>The plan — deals in the order to try them</h2>"+
-      "<div class='muted' style='margin-bottom:6px'>Tier 1 is the offer to send first: the biggest gain at your biggest need. Tier 2 is the counter ladder — the same target paid for differently — for when Tier 1 comes back declined. Tier 3 is the cheapest deal that still fixes the need, the fallback when the target proves unavailable. Tier 4 helps the lineup without touching the top need. Expected value = the change in <b>your title odds</b> (championship simulator, both rosters updated) × their odds of accepting. Only deals that raise your title odds are listed — a talent upgrade that hands a contender more than it gives you is a losing trade.</div>";
+      "<div class='muted' style='margin-bottom:6px'>Tier 1 send first · Tier 2 counters · Tier 3 cheapest fix · Tier 4 lineup help. EV = title-odds change × odds they accept.</div>"; // only deals that raise title odds are listed; arming a contender more than it helps you is a losing trade
     h += needsStrip(N);
     if (!deduped.length) h += "<div class='muted'>No trade that helps you found right now.</div>";
     const needSlot = N.needs.length ? N.needs[0].slot : null;
@@ -2750,11 +2751,11 @@
     const SP = findSurplus();
     if (SP.length){
       h += "<div class='panel'><h2>Surplus — bench players who can't help you</h2>"+
-        "<div class='muted' style='margin-bottom:6px'>The deal lists above only show trades that upgrade your starting nine, so a valuable backup never appears in them — which can read as \"hold everyone.\" Don't. These players never crack your optimal lineup; the ones marked <b>dead weight</b> can't even cover a bye or injury because better bodies already sit ahead of them. Every week they stay, a roster spot is frozen.</div>";
+        "<div class='muted' style='margin-bottom:6px'>Backups who never crack your lineup. <b>Dead weight</b> = can't even cover a bye.</div>"; // deal lists above only show starting-nine upgrades, so these never appear there; a kept spare freezes a roster spot
       const queue = allSurplusDeals();
       h += "<h3>Sell queue — in the order to send them</h3>"+
-        "<div class='muted' style='margin-bottom:6px'>Ranked: dead-weight sells first (the frozen spot costs you more than the player), then deals returning cover at a need position, then by <b>title-odds cost</b> (every sell arms the buyer — sell to the team whose upgrade hurts your title odds least), then by expected return (what comes back × odds they accept). When several of your players could buy the same piece, only the cheapest payment is shown.</div>";
-      if (!queue.length) h += "<div class='muted'>No clean 1-for-1 sell right now — offer the surplus straight up for a future favor, or package it onto a bigger deal above.</div>";
+        "<div class='muted' style='margin-bottom:6px'>Order: dead weight first · cover at a need · title-odds cost · expected return.</div>"; // every sell arms the buyer, so sell where the upgrade hurts your title odds least; only the cheapest payment per target is shown
+      if (!queue.length) h += "<div class='muted'>No clean 1-for-1 sell right now.</div>";
       queue.forEach((d,i)=>{
         const oddsCls = d.st.odds.p>=0.7?"good":d.st.odds.p>=0.45?"warn":"bad";
         h += "<div class='suggest'><b class='hl'>#"+(i+1)+" · "+esc(d.team)+":</b> give <b>"+esc(d.sp.p.name)+"</b> ("+d.sp.p.pos+" ROS #"+d.sp.p.ros+")"+injBadge(d.sp.p)+" for <b>"+esc(d.get.name)+"</b> ("+d.get.pos+" ROS #"+d.get.ros+")"+injBadge(d.get)+" "+
@@ -2773,18 +2774,18 @@
     }
     // ---- Every deal, grouped by opponent ----
     h += "<div class='panel'><h2>All deals — by team</h2>"+
-      "<div class='muted' style='margin-bottom:6px'>Every 1-for-1 swap and 2-for-2 package, grouped by opponent (teams ordered by their best deal, top 3 deals each), ranked by <b>expected value</b> — from what the deal does to <i>their</i> lineup <b>and</b> how lopsided it looks by consensus rank (people judge a package by its biggest name, and turn down insulting-looking offers even when the math helps them).</div>";
+      "<div class='muted' style='margin-bottom:6px'>Every 1-for-1 and 2-for-2 by opponent, top 3 each, ranked by <b>expected value</b>.</div>"; // EV = their lineup gain + how fair it looks by consensus rank (people judge a package by its biggest name)
     const byTeam = {};
     deduped.forEach(t=>{ (byTeam[t.team] = byTeam[t.team]||[]).push(t); });
     Object.keys(byTeam).sort((a,b)=> byTeam[b][0].ev - byTeam[a][0].ev).forEach(team=>{
       const floor = teamFloor(team);
-      h += "<h3>"+esc(team)+"</h3>"+(floor>-12?"<div class='muted'>heads-up: this team has already turned down a deal worth "+(floor-3>=0?"+":"")+(floor-3)+" to them — anything at or below that is probably a no, but everything is shown</div>":"");
+      h += "<h3>"+esc(team)+"</h3>"+(floor>-12?"<div class='muted'>already declined a deal worth "+(floor-3>=0?"+":"")+(floor-3)+" to them</div>":"");
       byTeam[team].slice(0,3).forEach(t=>{ h += dealCard(t); });
     });
     h += "</div>";
     // Log
     const hist = TL.filter(e=>e.status!=="proposed").sort((a,b)=> (b.date||"").localeCompare(a.date||""));
-    h += "<div class='panel'><h2>Trade log</h2><div class='muted' style='margin-bottom:6px'>Declines teach the model: a team that said no needs a better deal next time. Accepted trades update the rosters on this page right away — also tell Sheldon so the weekly runs use the new rosters.</div>";
+    h += "<div class='panel'><h2>Trade log</h2><div class='muted' style='margin-bottom:6px'>Declines raise that team's floor. Accepted trades update rosters here — tell Sheldon too.</div>";
     if (!hist.length && !open.length) h += "<div class='muted'>No proposals logged yet. Use the buttons above as you send offers.</div>";
     if (hist.length) h += "<div class='tbl'><div class='gt'><div class='hrow'><span>Outcome</span><span>Deal (team: you give → you get)</span><span>Date</span>"+(leagueSim()?"<span title='Change in your title odds, then roster talent your side / their side, and how likely they accept'>Title Δ · talent you / them (odds)</span>":"<span title='Your gain / their side in rest-of-season lineup strength, and how likely they accept'>Your gain / their side (odds)</span>")+"<span></span></div>";
     hist.forEach(e=>{ const cls = e.status==="accepted"?"good":e.status==="declined"?"bad":"warn"; const st = e.status==="accepted" ? null : tradeStats(e.team,e.give,e.get); h += "<div class='row grid'><span class='tag "+cls+"'>"+esc(e.status)+"</span><b class='c'>"+esc(e.team)+": "+esc(e.give)+" → "+esc(e.get)+"</b><span class='c muted'>"+esc(e.date||"")+(e.local?"":" · Sheldon")+"</span><span class='c muted'>"+(st?(st.dChamp!=null?pp(st.dChamp)+" title · ":"")+"+"+st.myGain+" / "+(st.theirGain>=0?"+":"")+st.theirGain+" ("+st.odds.label+")":"")+"</span><span>"+(e.local?"<button class='tb tb-undo' data-key='"+esc(e.key)+"'>undo</button>":"")+"</span></div>"; });
@@ -2865,7 +2866,7 @@
     const labs = heroes.map(s=>{ const lp=s.pts[s.pts.length-1]; return { x:X(lp.x), y:Y(lp.y), color:s.color, text:s.color===CH.me?"You":tr(s.name) }; }).sort((a,b)=>a.y-b.y);
     for (let i=1;i<labs.length;i++){ if (labs[i].y-labs[i-1].y<12) labs[i].y=labs[i-1].y+12; }
     labs.forEach(l=>{ g += "<text class='hlab' x='"+(l.x+8).toFixed(1)+"' y='"+(l.y+3).toFixed(1)+"' font-size='11' font-weight='700' fill='"+l.color+"'>"+esc(l.text)+"</text>"; });
-    const legend = "<div class='muted' style='display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 8px'>"+heroes.map(s=>"<span><span style='display:inline-block;width:10px;height:10px;border-radius:2px;background:"+s.color+";margin-right:5px'></span>"+(s.color===CH.me?"You":esc(s.name))+"</span>").join("")+"<span><span style='display:inline-block;width:10px;height:10px;border-radius:2px;background:"+CH.other+";margin-right:5px'></span>the pack — hover any line to name it</span></div>";
+    const legend = "<div class='muted' style='display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 8px'>"+heroes.map(s=>"<span><span style='display:inline-block;width:10px;height:10px;border-radius:2px;background:"+s.color+";margin-right:5px'></span>"+(s.color===CH.me?"You":esc(s.name))+"</span>").join("")+"<span><span style='display:inline-block;width:10px;height:10px;border-radius:2px;background:"+CH.other+";margin-right:5px'></span>the pack</span></div>";
     return "<h3>"+esc(title)+"</h3><div class='muted' style='margin-bottom:4px'>"+note+"</div>"+legend+"<svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='"+esc(title)+"'>"+g+"</svg>";
   }
   // Weekly (or cumulative) real scores for all nine teams. `rival` rides the blue hero line, I get gold,
@@ -2918,9 +2919,9 @@
       g += "<text x='"+(mine1?cx+w+6:cx-w-6).toFixed(1)+"' y='"+(y+rh/2+1).toFixed(1)+"' text-anchor='"+(mine1?"start":"end")+"' font-size='10.5' font-weight='700' fill='"+col+"'>"+(mine1?"+":"−")+Math.abs(r.d).toFixed(1)+"</text>";
       g += "<text x='"+(W-Rm+56)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10' fill='var(--muted)'>"+esc(cut(r.you))+" <tspan fill='"+CH.me+"'>"+r.me.toFixed(1)+"</tspan>"+mk(r.ys)+" · "+esc(cut(r.them2))+" <tspan fill='"+CH.rival+"'>"+r.them.toFixed(1)+"</tspan>"+mk(r.ts)+"</text>";
     });
-    const nm = net>=0?"ahead by":"behind by", basis = anyLive ? "Live: actual points for games that have started, projections for the rest" : "On projections";
-    const who = lab ? esc(lab.a)+"'s points minus "+esc(lab.b)+"'s" : "Your points minus theirs", gold = lab ? "gold = "+esc(lab.a) : "gold = your edge", blue = lab ? "blue = "+esc(lab.b) : "blue = theirs", subj = lab ? esc(lab.a)+" is" : "you're";
-    return "<h3>"+(anyLive?"Live":"Projected")+" edge by slot</h3><div class='muted' style='margin-bottom:4px'>"+who+" at each starting slot — <span style='color:"+CH.me+"'>"+gold+"</span>, <span style='color:"+CH.rival+"'>"+blue+"</span>. "+basis+", "+subj+" <b>"+nm+" "+Math.abs(net).toFixed(1)+"</b>.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Projected edge by slot'>"+g+"</svg>";
+    const nm = net>=0?"ahead by":"behind by"; // bars = A's points minus B's per slot; live = actual for started games + projections for the rest
+    const gold = lab ? "gold = "+esc(lab.a) : "gold = your edge", blue = lab ? "blue = "+esc(lab.b) : "blue = theirs", subj = lab ? esc(lab.a)+" is" : "you're";
+    return "<h3>"+(anyLive?"Live":"Projected")+" edge by slot</h3><div class='muted' style='margin-bottom:4px'><span style='color:"+CH.me+"'>"+gold+"</span>, <span style='color:"+CH.rival+"'>"+blue+"</span> · "+subj+" <b>"+nm+" "+Math.abs(net).toFixed(1)+"</b>"+(anyLive?" (live)":"")+".</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Projected edge by slot'>"+g+"</svg>";
   }
   // Win probability as a function of which games are already in the books. At a given cutoff time, a player
   // whose game kicked by then counts at his actual score with no uncertainty; everyone else is still a
@@ -2974,7 +2975,7 @@
       if (i%stride===0 || last) g += "<text x='"+X(i).toFixed(1)+"' y='"+(H-10)+"' text-anchor='middle' font-size='9' fill='var(--muted)'>"+esc(d.label)+"</text>"; });
     const cur = series[n-1];
     g += "<text x='"+(W-Rm+6)+"' y='"+(Y(cur.p)+4).toFixed(1)+"' font-size='13' font-weight='700' fill='"+(cur.p>=0.5?CH.me:CH.rival)+"'>"+Math.round(cur.p*100)+"%</text>";
-    return "<h3>Live win probability</h3><div class='muted' style='margin-bottom:4px'>"+(lab ? esc(lab.a)+"'s chance" : "Your chance")+" to win this matchup — a point every 15 minutes while games are live, plus the final of each game. 50% is a coin flip; above the dashed line you're favored.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Live win probability'>"+g+"</svg>";
+    return "<h3>Live win probability</h3><div class='muted' style='margin-bottom:4px'>"+(lab ? esc(lab.a)+"'s chance" : "Your chance")+" to win, every 15 min while live. Dashed line = 50%.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Live win probability'>"+g+"</svg>";
   }
   function renderStrength(){
     let h = "";
@@ -3007,7 +3008,7 @@
     oSorted.forEach((t,i)=>{ rankOf[t].OVR=i+1; });
     const SL = leagueSim();
     h += "<div class='panel'><h2>League rank by position — and roster talent</h2>"+
-      "<div class='muted' style='margin-bottom:6px'>Rest-of-season value over the same slots for every team — best QB, top two RBs, top two WRs, best TE — so positions compare apples-to-apples (FLEX and bench count toward Roster talent and show as depth below). 1 = strongest. Green = top 3, red = bottom 3. <b>Roster talent is paper strength, not a ranking</b>"+(SL?" — the last column is each team's actual title odds (League tab), which also weigh record and real scoring.":".")+"</div>";
+      "<div class='muted' style='margin-bottom:6px'>Same slots per team (best QB, top-2 RB, top-2 WR, best TE) · 1 = strongest · green top 3, red bottom 3. Roster talent = paper strength, not a ranking.</div>"; // FLEX/bench count toward Roster talent and show as depth below; Title % column = League-tab simulator
     const rGrid = "display:grid;grid-template-columns:minmax(110px,1.5fr) repeat(5,minmax(32px,1fr))"+(SL?" minmax(52px,1fr)":"")+";gap:4px;align-items:center";
     const rCell = v => "<span class='tag "+(v<=3?"good":v>=teamNames.length-2?"bad":"")+"' style='text-align:center"+(v===1?";font-weight:700":"")+"'>"+v+"</span>";
     h += "<div style='"+rGrid+";margin-bottom:10px'><span class='muted'>League rank (1 = strongest)</span><span class='muted' style='text-align:center'>QB</span><span class='muted' style='text-align:center'>RB</span><span class='muted' style='text-align:center'>WR</span><span class='muted' style='text-align:center'>TE</span><span class='muted' style='text-align:center' title='Sum over the 9 best starters of (420 − rest-of-season rank) — paper strength'><b>Roster talent (ROS)</b></span>"+(SL?"<span class='muted' style='text-align:center' title='Championship odds from the season simulator'>Title %</span>":"")+
@@ -3021,27 +3022,27 @@
     const frame = scoreFrame();
     if (frame.wks.length >= 2){
       const rival = oSorted.find(t=>t!==R.me);
-      const pn = frame.projWeek ? " Wk "+frame.projWeek+" is this week's live projection (actual so far + the rest projected)." : "";
+      const pn = frame.projWeek ? " Wk "+frame.projWeek+" = live projection." : "";
       h += "<div class='panel'><h2>Scoring over time</h2>";
-      h += lineChart("Points per week", "Weekly scores from real matchups — a week a team sat out is a gap and counts for nothing. Gold = you, blue = the best other roster on paper ("+esc(rival)+")."+pn, scoreSeries(rival, false), frame.wks);
+      h += lineChart("Points per week", "Gold = you, blue = "+esc(rival)+" (best other roster)."+pn, scoreSeries(rival, false), frame.wks); // sat weeks are gaps, count for nothing
       // table view of the completed-week scores (accessibility + exact numbers)
       // Jose 2026-10-27: per-team games played, total and average per week — real matchups only. A sat week is
       // shown as "sat" and counts for nothing in G, Total or Avg (same as ESPN's points-for). Sorted by average.
       const totals = {}, games = {}, avgs = {};
       teamNames.forEach(t=>{ const g = wks.filter(w=>scores[w][t]!=null); games[t] = g.length; totals[t] = g.reduce((s,w)=>s+scores[w][t],0); avgs[t] = g.length ? totals[t]/g.length : 0; });
       const tg = "display:grid;grid-template-columns:minmax(110px,1.5fr) repeat("+(wks.length+3)+",minmax(44px,1fr));gap:4px;align-items:center";
-      h += "<div class='muted' style='margin-top:10px'>Completed weeks only. <b>G</b> = matchups played, <b>Avg</b> = total ÷ G; a week a team sat out shows as <i>sat</i> and counts for nothing.</div>";
+      h += "<div class='muted' style='margin-top:10px'>Completed weeks · <b>G</b> = matchups played · <b>Avg</b> = total ÷ G · <i>sat</i> = no matchup.</div>";
       h += "<div class='scores-table' style='"+tg+";margin-top:4px'><span class='muted'>Scores (by avg)</span>"+wks.map(w=>"<span class='muted' style='text-align:right'>Wk "+w+"</span>").join("")+"<span class='muted' style='text-align:right'><b>G</b></span><span class='muted' style='text-align:right'><b>Total</b></span><span class='muted' style='text-align:right'><b>Avg</b></span>"+
         teamNames.slice().sort((a,b)=>avgs[b]-avgs[a] || totals[b]-totals[a]).map(t=>{
           const mine = t===R.me;
           return "<span style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+(mine?"<b class='hl'>":"")+esc(t)+(mine?"</b>":"")+"</span>"+wks.map(w=>"<span class='c num' style='text-align:right'>"+(scores[w][t]!=null?scores[w][t].toFixed(1):"<i class='muted'>sat</i>")+"</span>").join("")+"<span class='num' style='text-align:right'>"+games[t]+"</span><span class='num' style='text-align:right'><b>"+totals[t].toFixed(1)+"</b></span><span class='num' style='text-align:right'><b>"+avgs[t].toFixed(1)+"</b></span>";
         }).join("")+"</div></div>";
     } else {
-      h += "<div class='panel'><h2>Scoring over time</h2><div class='muted'>Charts appear once at least two weeks of real scores exist in the schedule data.</div></div>";
+      h += "<div class='panel'><h2>Scoring over time</h2><div class='muted'>Needs two weeks of real scores.</div></div>";
     }
     // Position bars: the trade map.
     h += "<div class='panel'><h2>Position strength by team</h2>"+
-      "<div class='muted' style='margin-bottom:6px'>Same slots counted for every team (best QB, top-2 RB, top-2 WR, best TE); anyone past that shows after the + as depth. Long bar = strong. This is the trade map: buy from the teams at the top of a column (they have the surplus — especially the ones with names after the +), sell to the ones at the bottom (they have the hole).</div>";
+      "<div class='muted' style='margin-bottom:6px'>Names after + are depth. Buy from the top of a column, sell to the bottom.</div>"; // same slots per team as the table above; teams with names after + have the surplus
     ["QB","RB","WR","TE"].forEach(pos=>{
       const rows = teamNames.map(t=>({t, v:PS[t].by[pos], names:PS[t].names[pos], depth:PS[t].depth[pos]})).sort((a,b)=>b.v-a.v);
       const max = rows[0].v || 1;
@@ -3168,7 +3169,7 @@
       g += "<rect x='"+L+"' y='"+(y+6)+"' width='"+Math.max(0,X(ch)-L).toFixed(1)+"' height='"+(rh-12)+"' rx='2' fill='"+chCol+"'/>";
       g += "<text x='"+(X(pf)+6).toFixed(1)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10.5' font-weight='700' fill='"+(mine?CH.me:"var(--muted)")+"'>"+pct1(pf)+"</text>"; });
     if (cut && cut<n){ const yc=cut*rh+T; g += "<line x1='"+L+"' y1='"+yc.toFixed(1)+"' x2='"+(W-Rm)+"' y2='"+yc.toFixed(1)+"' stroke='#6b7683' stroke-width='1.3' stroke-dasharray='5 3'/><text x='"+(W-Rm)+"' y='"+(yc-3).toFixed(1)+"' text-anchor='end' font-size='9' fill='var(--muted)'>playoff cut — top "+cut+"</text>"; }
-    return "<div class='panel'><h2>Playoff race</h2><div class='muted' style='margin-bottom:6px'>Each team's chance to <b>make the playoffs</b> (full bar), with its <b>title odds</b> brighter inside. Sorted by playoff odds"+(cut?"; the dashed line is the "+cut+"-team cut":"")+". You're gold.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Playoff race'>"+g+"</svg></div>";
+    return "<div class='panel'><h2>Playoff race</h2><div class='muted' style='margin-bottom:6px'>Full bar = playoff odds · bright = title odds"+(cut?" · dashed = "+cut+"-team cut":"")+" · you're gold.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Playoff race'>"+g+"</svg></div>";
   }
   // Your road ahead: for each remaining week, who you play and how strong that opponent projects
   // (its expected points-per-week from the sim), plus where your whole remaining slate ranks for difficulty.
@@ -3198,8 +3199,8 @@
       g += "<rect x='"+bx.toFixed(1)+"' y='"+(y+6)+"' width='"+Math.max(w,0.6).toFixed(1)+"' height='"+(rh-12)+"' rx='2' fill='"+col+"' opacity='0.9'><title>Wk "+r.w+" "+(r.home?"vs ":"at ")+esc(r.opp)+": "+r.mu.toFixed(1)+" proj/wk</title></rect>";
       g += "<text x='"+(W-Rm+10)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10' fill='var(--muted)'>"+(r.home?"vs ":"at ")+esc(trim(r.opp))+" <tspan fill='"+col+"' font-weight='700'>"+r.mu.toFixed(0)+"</tspan></text>"; });
     const diff = rs.myAvg!=null ? rs.myAvg-rs.avg : 0;
-    const sosTxt = rs.myRank ? "Your remaining slate projects to <b>"+rs.myAvg.toFixed(1)+"</b> pts/opponent — the <b>"+ord(rs.myRank)+"-hardest</b> of "+rs.nTeams+" ("+(diff>=0.5?"tougher than the field":diff<=-0.5?"easier than the field":"right about league-average")+")." : "";
-    return "<div class='panel'><h2>Your remaining schedule</h2><div class='muted' style='margin-bottom:6px'>Each remaining week by how strong that opponent projects: <span style='color:"+HARD+"'>red = tougher</span> than the league-average team, <span style='color:"+EASY+"'>green = easier</span>. "+sosTxt+"</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Remaining schedule'>"+g+"</svg></div>";
+    const sosTxt = rs.myRank ? "Yours: <b>"+rs.myAvg.toFixed(1)+"</b> pts/opponent, <b>"+ord(rs.myRank)+"-hardest</b> of "+rs.nTeams+"." : ""; // diff vs field: ±0.5 = tougher/easier
+    return "<div class='panel'><h2>Your remaining schedule</h2><div class='muted' style='margin-bottom:6px'>Remaining opponents by projected strength · <span style='color:"+HARD+"'>red tougher</span> · <span style='color:"+EASY+"'>green easier</span>. "+sosTxt+"</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Remaining schedule'>"+g+"</svg></div>";
   }
   // Luck = actual wins minus the wins a team's scores deserved (from its all-play record). Positive =
   // winning more than it should (running hot → sell-high / fade); negative = losing despite good scores
@@ -3220,7 +3221,7 @@
       g += "<rect x='"+bx.toFixed(1)+"' y='"+(y+6)+"' width='"+Math.max(w,0.6).toFixed(1)+"' height='"+(rh-12)+"' rx='2' fill='"+col+"' opacity='0.9'><title>"+esc(r.team)+": "+r.wins+"-"+r.losses+(r.ties?"-"+r.ties:"")+", scores deserved ~"+r.exp+" wins</title></rect>";
       g += "<text x='"+(hot?cx+w+6:cx-w-6).toFixed(1)+"' y='"+(y+rh/2+1).toFixed(1)+"' text-anchor='"+(hot?"start":"end")+"' font-size='10.5' font-weight='700' fill='"+col+"'>"+(hot?"+":"−")+Math.abs(r.luck).toFixed(1)+"</text>";
       g += "<text x='"+(W-Rm+14)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10' fill='var(--muted)'>"+r.wins+"-"+r.losses+(r.ties?"-"+r.ties:"")+" · deserved ~"+r.exp+"</text>"; });
-    return "<div class='panel'><h2>Luck — record vs what the scores deserved</h2><div class='muted' style='margin-bottom:6px'>Actual wins minus the wins each team's scoring <b>deserved</b> (from its all-play record). <span style='color:"+COLD+"'>Blue = unlucky</span> (losing despite good scores — <b>buy-low</b> targets, owners may sell cheap); <span style='color:"+HOT+"'>orange = running hot</span> (winning more than they should — <b>sell-high</b>, or fade in a trade).</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Luck'>"+g+"</svg></div>";
+    return "<div class='panel'><h2>Luck — record vs what the scores deserved</h2><div class='muted' style='margin-bottom:6px'>Actual wins minus deserved wins (all-play) · <span style='color:"+COLD+"'>blue = unlucky, buy-low</span> · <span style='color:"+HOT+"'>orange = running hot, sell-high</span>.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Luck'>"+g+"</svg></div>";
   }
   // ---------- League tab ----------
   function renderLeague(){
@@ -3236,7 +3237,7 @@
       h += playoffRaceChart(rows, st);
       const rs = remainingSchedule(); if (rs) h += remainingScheduleChart(rs);
       h += luckChart(luckRows());
-      h += "<div class='panel'><h2>Title odds — who wins the league</h2><div class='muted' style='margin-bottom:6px'>"+SIM_N.toLocaleString()+" simulated seasons: every remaining regular-season matchup on the real schedule, then the "+st.playoffTeamCount+"-team, "+L.spec.rounds+"-round bracket ("+(st.playoffReseed?"reseeded each round":"fixed bracket, no reseeding")+"; seeds by win % then "+(L.tbKnown?"total points scored":esc(String(st.playoffSeedingRule))+" — <b>approximated by points scored</b>")+"). Ranked by <b>title %</b>, then playoff %. Roster talent is shown but no longer ranks anyone.</div>";
+      h += "<div class='panel'><h2>Title odds — who wins the league</h2><div class='muted' style='margin-bottom:6px'>"+SIM_N.toLocaleString()+" simulated seasons · "+st.playoffTeamCount+"-team, "+L.spec.rounds+"-round bracket"+(st.playoffReseed?", reseeded":"")+" · ranked by <b>title %</b>, then playoff %.</div>"; // real remaining schedule; seeds by win % then points (approximated by points when ESPN rule unknown); roster talent shown, not ranked
       h += "<div class='tbl'><div class='gl'><div class='hrow'><span>Rank</span><span>Team</span><span title='Share of simulated seasons this team wins the championship'>Title %</span><span title='Share of simulated seasons this team makes the playoffs'>Playoff %</span><span title='Average final regular-season standing across all simulations (1 = top seed)'>Proj seed</span><span title='Actual record so far'>Record</span><span title='Estimated points per week going forward: blend of actual average and the talent prior (weight on actual shown)'>Scoring rate</span><span title='This week with the best lineup: actual points for games already played, projected for the rest'>This week</span><span title='Sum over the 9 best starters of (420 − rest-of-season rank). Paper strength only — an input to the scoring rate, not a ranking.'>Roster talent (ROS)</span></div>";
       rows.forEach((r,i)=>{
         const x = r.sim, rec = (x.wins%1 ? x.wins.toFixed(1) : x.wins)+"-"+(x.gamesPlayed-x.wins);
@@ -3256,7 +3257,7 @@
         "Format from ESPN league settings ("+esc(st.generated||"")+").</div></details>";
     } else {
       rows.sort((a,b)=>b.s-a.s);
-      h += "<div class='panel'><h2>Title odds unavailable — roster talent only</h2><div class='suggest'>⚠️ The championship simulator needs "+(!SETTINGS?"the league settings (data/settings.json — run tools/sync_league.py)":!HIST?"the league schedule and scores":"at least two weeks of real scores")+". Until then this is <b>paper talent, not a ranking</b> — it ignores record and actual scoring.</div><div class='tbl'><div class='gl gl-fallback'><div class='hrow'><span>Rank</span><span>Team</span><span title='Projected points this week with the best lineup'>This week (proj)</span><span title='Sum over the 9 best starters of (420 − rest-of-season rank)'>Roster talent (ROS)</span></div>";
+      h += "<div class='panel'><h2>Title odds unavailable — roster talent only</h2><div class='suggest'>⚠️ Simulator needs "+(!SETTINGS?"league settings (data/settings.json)":!HIST?"the league schedule":"two weeks of real scores")+" · <b>paper talent, not a ranking</b>.</div><div class='tbl'><div class='gl gl-fallback'><div class='hrow'><span>Rank</span><span>Team</span><span title='Projected points this week with the best lineup'>This week (proj)</span><span title='Sum over the 9 best starters of (420 − rest-of-season rank)'>Roster talent (ROS)</span></div>";
       rows.forEach((r,i)=>{ h += "<div class='row grid"+(r.team===R.me?" start":"")+"'><span class='slot'>"+(i+1)+"</span><b class='c'>"+esc(r.team)+(r.team===R.me?" 🐑":"")+"</b><span class='c num'>"+(r.wk!=null?r.wk.toFixed(1):"")+"</span><span class='c num'>"+r.s+"</span></div>"; });
       h += "</div></div></div>";
     }

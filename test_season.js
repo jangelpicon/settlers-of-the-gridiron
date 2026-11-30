@@ -1401,7 +1401,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(stS && stS.exact && Math.abs(stS.dChamp - simTrades[0].dChamp) < 1e-12, "tradeStats reproduces the top deal's exact Δ title %");
   assert(simTrades.every(t => t.odds.p === T.acceptOdds(t.theirGain, t.fairness).p), "acceptance odds still read the other side's roster-talent change (how managers judge offers)");
   const trTxt = d.getElementById("tab-trades").textContent;
-  assert(/title [+−]\d+\.\d pp/.test(trTxt) && /change in your title odds/.test(trTxt), "Trades tab prices deals in title-odds points");
+  assert(/title [+−]\d+\.\d pp/.test(trTxt) && /title-odds change/.test(trTxt), "Trades tab prices deals in title-odds points");
   const lgTxt = d.getElementById("tab-league").textContent;
   assert(/Title odds — who wins the league/.test(lgTxt) && !/Power ranking/.test(lgTxt) && /Roster talent \(ROS\)/.test(lgTxt), "League headline is title odds; roster talent demoted to a labeled column");
   // playoff-race chart: one playoff bar + one title bar per team, cut line, me highlighted
@@ -1412,7 +1412,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // remaining strength-of-schedule chart: a row per remaining week + an SOS summary
   const sosSvg = d.querySelector("#tab-league svg.lc[aria-label='Remaining schedule']");
   assert(sosSvg && /Your remaining schedule/.test(lgTxt), "League tab renders a remaining-schedule chart");
-  assert(/remaining slate projects to .* pts\/opponent — the .*-hardest of \d/.test(lgTxt), "remaining schedule reports your rest-of-season strength-of-schedule rank");
+  assert(/pts\/opponent, .*-hardest of \d/.test(lgTxt), "remaining schedule reports your rest-of-season strength-of-schedule rank");
   // luck chart: one diverging bar per team (record vs deserved wins), buy-low/sell-high framing
   const luckSvg = d.querySelector("#tab-league svg.lc[aria-label='Luck']");
   assert(luckSvg && /Luck — record vs what the scores deserved/.test(lgTxt), "League tab renders a luck chart");
@@ -1430,7 +1430,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const leg = d.getElementById("legend").textContent;
   assert(/Title %/.test(leg) && /Roster talent \(ROS\)/.test(leg) && /never ranks teams on its own/.test(leg) && !/the power ranking/.test(leg), "glossary defines title %, scoring rate, roster talent (as an input, not a ranking)");
   const ssTxt = d.getElementById("tab-lineup").textContent;
-  if (T.simLeverage() != null && T.currentOpponent() && T.currentOpponent().opp) assert(/Title stakes this week/.test(ssTxt) && /swap = title|variance play/.test(ssTxt), "start/sit calls priced in title odds via this week's win odds × leverage");
+  if (T.simLeverage() != null && T.currentOpponent() && T.currentOpponent().opp) assert(/Title stakes/.test(ssTxt) && /swap = title|variance play/.test(ssTxt), "start/sit calls priced in title odds via this week's win odds × leverage");
   const wb = T.waiverBoard().filter(b => b.drop && !["K","DST"].includes(b.fa.pos));
   assert(wb.length && wb.every(b => typeof b.verdict.dChamp === "number"), "waiver board carries a Δ title % on every season-long add/drop");
   T.setSettings(null); T.inject(season, rosters, exclusions, tradeLog, unlockedProjections, null, matchups, histReal);
