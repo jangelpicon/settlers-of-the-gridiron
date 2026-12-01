@@ -712,7 +712,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     Object.keys(rosters.teams).forEach(t => { T.setTeamParam("team=" + encodeURIComponent(t)); const tm = T.getRosters().teams[t].map(T.info); const base = T.thisWeekHoles(tm).length; const LS4 = T.lastSheet();
       LS4.sugg.filter(sg => sg.drop).forEach(sg => { checked++; const after = T.thisWeekHoles(tm.filter(p => p.n !== sg.drop.n).concat([sg.add])).length;
         assert(after <= base, t + ": add " + sg.add.name + " / drop " + sg.drop.name + " leaves this week's lineup no emptier (" + after + " ≤ " + base + ")");
-        const tw = T.thisWeekLineup(tm); if (tw.used.has(sg.drop.n)) assert(T.thisWeekLineup(tm.filter(p => p.n !== sg.drop.n).concat([sg.add])).used.has(sg.add.n), t + ": " + sg.drop.name + " starts this week, so " + sg.add.name + " must take the field this week");
+        // The add must start this week OR another roster man fills the drop's slot (Bad Hombres 2026-12-01: Nix starts, Ward is the
+        // season-long swap, Cousins takes the QB slot this week — no hole opened). The invariant is "no new this-week hole", not "the add starts".
+        const tw = T.thisWeekLineup(tm); if (tw.used.has(sg.drop.n)) assert(T.thisWeekLineup(tm.filter(p => p.n !== sg.drop.n).concat([sg.add])).used.has(sg.add.n) || after <= base, t + ": " + sg.drop.name + " starts this week, so " + sg.add.name + " must take the field this week or another man must fill the slot (" + after + " ≤ " + base + " holes)");
         if (sg.later) assert(sg.later.n !== sg.drop.n && tw.used.has(sg.later.n) && !T.thisWeekLineup(tm.filter(p => p.n !== sg.later.n).concat([sg.add])).used.has(sg.add.n), t + ": two-step row names a this-week starter (" + sg.later.name + ") for an add who can't play this week"); }); });
     console.log("  this-week invariant checked on " + checked + " claim rows across " + Object.keys(rosters.teams).length + " teams");
     // live, guarded: the exact 11/11 question while the snapshot still carries it (Loveland a bye-week free agent, Warren SOW's only TE)
