@@ -2315,12 +2315,24 @@
           // role proxy: this week's projection when he plays this week, else ESPN season projection; ROS breaks ties
           .sort((x,y)=>((y.mu!=null?y.mu:0)-(x.mu!=null?x.mu:0)) || ((y.seasonProj!=null?y.seasonProj:0)-(x.seasonProj!=null?x.seasonProj:0)) || rosR(x)-rosR(y)).slice(0,3);
         if (!fits.length){ none.push(b); return; }
-        holeRows.push({ why: "your W"+NV.week+" "+b+" hole ("+NV.out.filter(p=>b==="FLEX"?FLEX.includes(p.pos):p.pos===b).map(p=>esc(p.name)).join(", ")+" on bye)", when: "W"+NV.week, kick: false, ctxIndex: ctx.length,
+        const atPos = p => b==="FLEX" ? FLEX.includes(p.pos) : p.pos===b;
+        // the cause: byes, and OUT men who are not back by next week (Loveland back W16 made the row read "( on bye)", 2026-12-01)
+        const cause = NV.out.filter(atPos).map(p=>esc(p.name)+" on bye").concat(me.filter(p=>atPos(p) && !NV.out.includes(p) && !(p.ir||p.slot==="IR") && undraftable(p, NV.week)).map(p=>esc(p.name)+" out"));
+        holeRows.push({ why: "your W"+NV.week+" "+b+" hole ("+(cause.join(", ")||"no one to start")+")", when: "W"+NV.week, kick: false, ctxIndex: ctx.length,
           cands: fits.map(f=>({ f, score:(f.mu!=null?f.mu:(f.seasonProj!=null?f.seasonProj/10:0)), note:"plays W"+NV.week+" · fills "+b+(byPos[b]>1?" ×"+byPos[b]:"") })) });
       });
       if (none.length) line += " · nothing on the wire plays W"+NV.week+" at "+none.join("/");
       nwIndex = ctx.length; ctx.push(line);
     }
+    // --- one slot, one row set: a slot empty THIS week and NEXT week with the same wire answer (Loveland out through W15, SACK OF
+    // WHEAT 2026-12-01: Kincaid/Pitts/Barner listed twice, Priority 1–3 "this week" and 4–6 "W14 hole", same drop) merges into the
+    // this-week row; the next-week row's job is carried on the twin ("also fills your W14 TE hole") and its context line points there.
+    holeRows = holeRows.filter(r=>{
+      if (r.when==="this week") return true;
+      const twin = holeRows.find(t=>t.when==="this week" && t.cands.some(c=>r.cands.some(x=>x.f.n===c.f.n)));
+      if (!twin) return true;
+      twin.also = { week: NV.week, why: r.why, ctxIndex: r.ctxIndex }; return false;
+    });
     // --- drops down the ladder: each hole row spends a different man; what's left feeds the season-long rows ---
     let ladder = bench.slice(); const holeAdds = new Set();
     holeRows.forEach(r=>{
@@ -2343,7 +2355,7 @@
     h += needsStrip(N);
     // priorities for hole rows are fixed now so the context lines can point at them
     let holePri = 0; holeRows.forEach(r=>{ r.pri = holePri+1; holePri += r.cands.length; });
-    holeRows.forEach(r=>{ ctx[r.ctxIndex] += " · <b>see Priority "+r.pri+"</b>"; });
+    holeRows.forEach(r=>{ ctx[r.ctxIndex] += " · <b>see Priority "+r.pri+"</b>"; if (r.also) ctx[r.also.ctxIndex] += " · <b>see Priority "+r.pri+"</b>"; });
     if (nwIndex>=0) ctx[nwIndex] = "<span id='nextweek-box'>"+ctx[nwIndex]+"</span>";
     if (ctx.length) h += "<div class='muted' style='margin:8px 0 6px'>"+ctx.join("<br>")+"</div>";
     // Weekly K/DST streamer claims belong on the claim sheet too. A kicker/defense on a bye (empty slot) or a
@@ -2377,9 +2389,10 @@
         r.cands.forEach((c,i)=>{
           pri++;
           const kick = r.kick && c.f.game && c.f.game.kick ? " · kicks "+esc(kickText(c.f.game))+" — instant add before then; a waiver claim lands after the game" : "";
+          const also = r.also ? (c.f.bye===r.also.week ? " · on bye W"+r.also.week+", does not cover that week" : " · also fills "+r.also.why+" · plays W"+r.also.week) : "";
           const note = (i===0 ? "fills "+r.why+" · "+c.note
-                             : "backup for Priority "+r.pri+" — same drop; "+(batchAt(c.f)>batchAt(r.cands[0].f) ? "runs in a later batch and lands only if the claims above it failed" : "fires only if "+esc(r.cands[i-1].f.name)+" is taken by a team ahead of you in waiver priority")+" · "+c.note)+" · "+c.season+kick;
-          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+holeLine(c.f)+" &nbsp;➖ Drop "+(r.drop ? player(r.drop,true) : "<span class='muted'>nobody — open roster spot</span>")+" <span class='tag good'>"+(r.when==="this week"?"this week":"W"+NV.week+" hole")+"</span>"+timingHtml(c.f, r.when==="this week")+fold("why", note+timingNote(c.f))+"</div>";
+                             : "backup for Priority "+r.pri+" — same drop; "+(batchAt(c.f)>batchAt(r.cands[0].f) ? "runs in a later batch and lands only if the claims above it failed" : "fires only if "+esc(r.cands[i-1].f.name)+" is taken by a team ahead of you in waiver priority")+" · "+c.note)+also+" · "+c.season+kick;
+          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+holeLine(c.f)+" &nbsp;➖ Drop "+(r.drop ? player(r.drop,true) : "<span class='muted'>nobody — open roster spot</span>")+" <span class='tag good'>"+(r.when==="this week" ? "this week"+(r.also ? " + W"+r.also.week : "") : "W"+NV.week+" hole")+"</span>"+timingHtml(c.f, r.when==="this week")+fold("why", note+timingNote(c.f))+"</div>";
         });
         if (r.other && r.other.length) h += "<div class='muted' style='margin:-2px 0 8px'>Earlier batch, not backups: "+r.other.map(c=>"<b>"+esc(c.f.name)+"</b> ("+esc(claimWhen(c.f).short||claimWhen(c.f).text)+")").join(", ")+fold("why", "A claim on one of them runs BEFORE Priority "+r.pri+"'s and would spend "+(r.drop?esc(r.drop.name):"the roster spot")+" first; Priority "+r.pri+" is worth waiting for. One plan per hole.")+"</div>";
       });
