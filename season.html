@@ -2372,7 +2372,7 @@
         h += "<div class='suggest'>🟢 <b>You have "+openN+" open roster spot"+(openN>1?"s":"")+"</b> ("+activeCount(me)+" of "+ROSTER_ACTIVE+" filled"+(mv.length?", IR slot empty":"")+") — first claim is free."+(mv.length?" <b>Step 0: move "+mv.map(p=>esc(p.name)+" (OUT"+(p.injNote?", "+esc(p.injNote):"")+")").join(" and ")+" to your IR slot</b>":"")
           + fold("why", (mv.length?"The IR move is what opens "+(mv.length>1?"these spots":"this spot")+"; ESPN rejects a no-drop claim until it's done. ":"")+"Priority 1 is the best player on the wire for the rest of the season; the backups below it fire only if he's taken. Fill the spot: an empty slot scores zero.")+"</div>"; }
       // Hole rows first. Alternates are same-drop backups: ESPN runs them only if the man above is taken.
-      const holeLine = f => "<b class='hl'>"+esc(f.name)+"</b>, "+esc(f.team||"?")+" "+f.pos+" <span class='muted'>("+(f.mu!=null?f.mu.toFixed(1)+" proj this week · ":"")+"ROS "+(f.ros!=null?"#"+f.ros:"unranked")+" · "+(byeDone(f)?"bye done":f.bye!=null?"bye W"+f.bye:"bye ?")+")</span>";
+      const holeLine = f => "<b class='hl'>"+esc(f.name)+"</b>, "+esc(f.team||"?")+" "+f.pos+" <span class='muted'>("+(f.mu!=null?f.mu.toFixed(1)+" proj this week · ":"")+"ROS "+(f.ros!=null?"#"+f.ros:"unranked")+" · "+(byeDone(f)?"bye done":f.bye!=null?"bye W"+f.bye:"bye ?")+claimInj(f)+")</span>"; // live designation on hole rows too (McCarthy Q, 2026-12-01) — the row shows what the logic used
       holeRows.forEach(r=>{
         r.cands.forEach((c,i)=>{
           pri++;

@@ -56,7 +56,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const filledStarters = starters.filter(s => !emptyRx.test(txt(s))).length;
   const benchRows = [...d.querySelectorAll("#tab-lineup .row.sit")].length;
   assert(benchRows === rosters.teams[rosters.me].length - filledStarters, "bench rows = roster minus filled starters (" + benchRows + " = " + rosters.teams[rosters.me].length + " − " + filledStarters + ")");
-  assert(me0.every(p => p.ros != null), "every rostered player resolves to a rest-of-season rank");
+  // FantasyPros drops a player whose injury ends his season (Deshaun Watson, ACL "back ~2/15", 2026-12-01). OUT/IR with no return
+  // inside the NFL season is the one excuse; everyone else must resolve.
+  const seasonOver = p => p.ros == null && /^(O|IR|SUSP)$/.test(p.injLive || (p.inj && p.inj.code) || "") && (T.returnWeek(p) == null || T.returnWeek(p) > 18); // fallback mode: no live feed, the weekly file's code
+  assert(me0.every(p => p.ros != null || seasonOver(p)), "every rostered player resolves to a rest-of-season rank (season-ending injuries excused: " + (me0.filter(seasonOver).map(p => p.name + ", " + (p.injNote || (p.inj && p.inj.note) || p.injLive || (p.inj && p.inj.code))).join("; ") || "none") + ")");
   // FantasyPros omits bye-week AND out/IR/suspended players from its weekly ranks (Jeremiyah Love OUT, Week 6 2026 held the deploy twice).
   const sidelined = p => p.onBye || /^(O|IR|SUSP)$/.test(p.injLive || "") || (p.inj && /^(O|IR|SUSP)$/.test(p.inj.code)) || p.noTeam;
   assert(me0.filter(p => ["QB","RB","WR","TE"].includes(p.pos) && !sidelined(p)).every(p => p.wkRank != null), "every skill player not on bye / out resolves to a Week " + season.week + " rank (FantasyPros omits bye-week and OUT players; sidelined: " + (me0.filter(sidelined).map(p => p.name).join(", ") || "none") + ")");
@@ -322,7 +325,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     const weak = JSON.parse(JSON.stringify(save)); weak.teams[weak.me] = weak.teams[weak.me].map(p => p.name === "Drake Maye" ? { name:"Malik Willis", pos:"QB", team:"MIA" } : p);
     T.setRosters(weak);
     const qbAdds = T.waiverBoard().filter(b => b.fa.pos === "QB" && b.verdict.key === "add");
-    assert(qbAdds.length >= 1 && qbAdds.every(b => /willis/.test(b.drop.n)), "with a weak QB rostered, the tool recommends the season-long QB swap (best FA QB over Willis: " + (qbAdds[0] ? qbAdds[0].fa.name : "none") + ")");
+    // The swap spends my WORST active QB (QB rule in dropCandidate). With Watson (ACL, unranked) also on the roster 2026-12-01
+    // that is Watson, not Willis — the page was right and the oracle named the wrong man. IR-slot holders are never the drop.
+    const worstQB = T.getRosters().teams[weak.me].map(T.info).filter(p => p.pos === "QB" && !p.ir && p.slot !== "IR").sort((a, b) => (vr(b) || 9999) - (vr(a) || 9999))[0];
+    assert(qbAdds.length >= 1 && worstQB && qbAdds.every(b => b.drop.n === worstQB.n), "with a weak QB rostered, the tool recommends the season-long QB swap (best FA QB over " + (worstQB ? worstQB.name : "?") + ": " + (qbAdds[0] ? qbAdds[0].fa.name + ", drops " + qbAdds[0].drop.name : "none") + ")");
     assert(T.waiverSuggestions().sugg.some(s => qbAdds.some(b => b.fa.n === s.add.n)), "the QB swap shows up in the suggestion box, not just the table");
     T.setRosters(save);
   }
@@ -952,15 +958,22 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
 
   // ======================= WR1-out alert =======================
   {
-    const pjO = JSON.parse(JSON.stringify(projections));
-    Object.values(pjO.players).forEach(q => { if (q.name === "A.J. Brown") { q.injE = "O"; q.injS = "O"; } });
-    T.inject(season, rosters, exclusions, tradeLog, pjO);
-    const lu = d.getElementById("tab-lineup").textContent;
-    assert(/Drake Maye alert/.test(lu) && /A\.J\. Brown/.test(lu) && /rest-of-season rank reprices slowly/.test(lu), "when the QB's No.1 receiver is OUT, the Lineup tab shows the alert naming both players");
-    const pjH = JSON.parse(JSON.stringify(projections));
-    Object.values(pjH.players).forEach(q => { if (q.name === "A.J. Brown") { q.injE = "ACT"; q.injS = "ACT"; delete q.injNote; } });
-    T.inject(season, rosters, exclusions, tradeLog, pjH);
-    assert(!/Drake Maye alert/.test(d.getElementById("tab-lineup").textContent), "no WR1 alert when the receiver is healthy");
+    // Data-driven (2026-12-01: A.J. Brown is no longer NE's top-ranked WR and Maye sits on IR, so the hardcoded pair went stale):
+    // my best active QB, and his team's best-ranked WR the way the page finds him (season.ros, same team). Put the WR OUT → alert.
+    T.inject(season, rosters, exclusions, tradeLog, projections);
+    const qb0 = rosters.teams[rosters.me].map(T.info).filter(p => p.pos === "QB" && !p.ir && p.slot !== "IR" && !/^(O|IR|SUSP)$/.test(p.injLive || "")).sort((a, b) => (vr(a) || 9999) - (vr(b) || 9999))[0];
+    const wr1 = qb0 && season.ros.filter(r => r.pos === "WR" && r.team === (qb0.liveTeam || qb0.team)).sort((a, b) => a.rank - b.rank)[0];
+    if (qb0 && wr1){
+      const pjO = JSON.parse(JSON.stringify(projections));
+      const qO = pjO.players[wr1.n] = pjO.players[wr1.n] || { name: wr1.name, pos: "WR", team: wr1.team }; qO.injE = "O"; qO.injS = "O";
+      T.inject(season, rosters, exclusions, tradeLog, pjO);
+      const lu = d.getElementById("tab-lineup").textContent;
+      assert(new RegExp(rx(qb0.name).source + " alert").test(lu) && rx(wr1.name).test(lu) && /reprices at the next refresh/.test(lu), "when the QB's No.1 receiver is OUT, the Lineup tab shows the alert naming both players (" + qb0.name + " / " + wr1.name + ")");
+      const pjH = JSON.parse(JSON.stringify(projections));
+      const qH = pjH.players[wr1.n] = pjH.players[wr1.n] || { name: wr1.name, pos: "WR", team: wr1.team }; qH.injE = "ACT"; qH.injS = "ACT"; delete qH.injNote;
+      T.inject(season, rosters, exclusions, tradeLog, pjH);
+      assert(!new RegExp(rx(qb0.name).source + " alert").test(d.getElementById("tab-lineup").textContent), "no WR1 alert when the receiver is healthy (" + wr1.name + ")");
+    } else console.log("  ok - WR1-out alert skipped (no active QB with a ranked WR on his team: " + (qb0 ? qb0.name : "no QB") + ")");
     T.inject(season, rosters, exclusions, tradeLog, unlockedProjections);
   }
 
@@ -1675,7 +1688,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       T.inject(sQ, rosters, exclusions, tradeLog, pjQ, espnPool, matchups, histReal);
       // the SMALLEST element holding the row, not the first in document order (that was the whole tab, whose text also carries
       // other players' legitimate ", OUT" labels — Maye on 2026-11-20 — and tripped the negative check; oracle bug, not a page bug)
-      const row = [...d.querySelectorAll("#tab-waivers .suggest, #tab-waivers .row, #tab-waivers div")].map(x => x.textContent).filter(x => /Priority 1/.test(x) && rx(first.add.name).test(x)).sort((a, b) => a.length - b.length)[0] || "";
+      // any priority number: hole rows (W14 TE hole while McBride is on bye, 2026-12-01) take Priority 1–3 and the swap row is Priority 4
+      const row = [...d.querySelectorAll("#tab-waivers .suggest, #tab-waivers .row, #tab-waivers div")].map(x => x.textContent).filter(x => /Priority \d+/.test(x) && rx(first.add.name).test(x)).sort((a, b) => a.length - b.length)[0] || "";
       const stillListed = T.waiverSuggestions().sugg.some(x => x.add.n === n);
       if (stillListed){
         // judge the ADD half only — the drop half legitimately prints its own OUT label (Maye, 2026-11-20)
@@ -1782,7 +1796,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // Steelers, add Bates" while the page said "Jets, Fitzgerald". Never print a number from a different model.
   // Form view: a week he did not play is not a zero-point game (Jose 2026-10-30). Rice played wk 1-3 and sat 4/6/7.
   { const f = matchups.playerForm.rasheerice;
-    if (f) assert(f.n <= 3 && f.actAvg >= 9, "Rashee Rice's form counts only weeks ESPN marks as played (n=" + f.n + ", avg " + f.actAvg + "; was n=5 avg 5.6 with two no-game weeks as zeros)");
+    // Not a fixed n: he keeps playing (n=5 by W13, 2026-12-01). The defect's signature is a no-game week logged as a 0 — so n must
+    // equal the logged games, the average must be the mean of those games, and the weeks he sat (4/6/7) must not be in the log.
+    if (f) assert(f.n === f.log.length && !f.log.some(x => [4, 6, 7].includes(x[0])) && Math.abs(f.actAvg - f.log.reduce((a, x) => a + x[2], 0) / f.log.length) < 0.01, "Rashee Rice's form counts only weeks ESPN marks as played (n=" + f.n + " = " + f.log.length + " logged games, sat weeks absent, avg " + f.actAvg + " = mean of the log; was n=5 avg 5.6 with two no-game weeks as zeros)");
     const ach = matchups.playerForm.devonachane; // sat weeks 4/5/7 of 2026 with empty stat rows (no games-played flag)
     if (ach && matchups.weeksSampled.length === 7) assert(ach.n <= 3, "De'Von Achane's three empty weeks are not counted as games (n=" + ach.n + ")"); }
   console.log("== Discord report feed ==");
@@ -2042,7 +2058,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     must(T.undraftable({ injLive: "O", injNote: "Knee", pPlay: 0 }, nw) === true && T.undraftable(Object.assign({ slot: "IR", ir: true }, outBack), nw) === true, "OUT with no return date stays out; an IR-slot holder stays out even with a return date (he needs a roster move first)");
     // Synthetic Loveland on MY roster: my best TE goes OUT, back next Sunday, ESPN's season number collapses.
     const me0 = rosters.teams[rosters.me].map(T.info);
-    const te = me0.filter(p => p.pos === "TE" && p.ros != null && !p.ir && p.slot !== "IR" && p.slot).sort((a, b) => a.ros - b.ros)[0];
+    // A TE on bye next week (McBride, ARI bye W14, 2026-12-01) can't stand in for "back next week" — he is legitimately unavailable.
+    const te = me0.filter(p => p.pos === "TE" && p.ros != null && !p.ir && p.slot !== "IR" && p.slot && p.bye !== nw).sort((a, b) => a.ros - b.ros)[0];
     if (te){
       const hurt = (pj, actual) => { const c = JSON.parse(JSON.stringify(pj)); const q = c.players[te.n] = c.players[te.n] || { name: te.name, pos: te.pos, team: te.team }; q.injE = "O"; q.injS = "O"; q.injNote = back; q.espnSeason = 20; q.espn = 0; q.sleeper = 0; if (actual != null) q.actual = actual; return c; };
       const pjL = hurt(unlockedProjections);
@@ -2065,7 +2082,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
           must(new RegExp(rx(te.name).source + " out.*his slot is locked.*back W" + nw + ", so he is a keep").test(wt), "the context line says his slot is locked and he is back next week, a keep");
         } else console.log("  ok - locked-slot case skipped (" + te.name + " not locked in TE: locked=" + t3.locked + " slot=" + t3.slot + ")");
       } else console.log("  ok - locked-slot case skipped (no game entry for " + te.team + ")");
-    } else console.log("  ok - synthetic return-date case skipped (no active TE with a slot on my roster)");
+    } else console.log("  ok - synthetic return-date case skipped (no active TE with a slot on my roster who plays W" + nw + ")");
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
   }
 

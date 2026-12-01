@@ -137,7 +137,9 @@ elif [ "$TRC" = 3 ]; then
   NOTE="$SOFT soft check(s) failed — oracles over live data, deployed anyway (logs/gate_soft_fails.txt)"
   log "test_gate SOFT: $NOTE"; sed 's/^/    soft: /' logs/gate_soft_fails.txt | tee -a "$LOG"
 else
-  log "test_gate FAILED rc=$TRC — deploy-blocking (see $OUT)"; grep -E "^  HARD FAIL - |^crash" "$OUT" | tail -5 | sed 's/^/    /' | tee -a "$LOG"; exit 20
+  # THIS run's section only — the .out file is append-only, and a whole-file grep resurfaced a Nov-10 "crash" line in the
+  # Dec-1 summary (the real blockers that morning were three McBride oracle fails; the crash never happened).
+  log "test_gate FAILED rc=$TRC — deploy-blocking (see $OUT)"; awk '/^===== .* test_gate/{delete L; c=0} /^  HARD FAIL - |^crash/{L[++c]=$0} END{for(i=1;i<=c;i++) print L[i]}' "$OUT" | tail -5 | sed 's/^/    /' | tee -a "$LOG"; exit 20
 fi
 
 if [ "$DRY" = 1 ]; then
