@@ -208,7 +208,10 @@
   const isOut = p => { const c = P ? p.injLive : (p.inj ? p.inj.code : null); return c==="O" || c==="IR"; };
   function backDate(p){ const m = /back ~(\d{1,2})\/(\d{1,2})/.exec(p.injNote || (p.inj && p.inj.note) || ""); if (!m) return null; const now = new Date(); let d = new Date(now.getFullYear(), +m[1]-1, +m[2]); if (d.getTime() < now.getTime() - 120*86400000) d = new Date(now.getFullYear()+1, +m[1]-1, +m[2]); return d.getTime(); }
   const onActive = p => !p.ir && p.slot!=="IR";
-  function parkable(team){ return team.filter(p=>onActive(p) && isOut(p) && p.irOk!==false).sort((a,b)=>(backDate(b)||0)-(backDate(a)||0)); }
+  // ESPN parks only a player it has designated IR (INJURY_RESERVE), not a plain Out (Jose 2026-12-01: "System won't allow Loveland on IR" — he was O).
+  // eligibleSlots lists the IR slot for everyone, so irOk alone is not the gate; the live designation is.
+  const irEligible = p => { const c = P ? p.injLive : (p.inj ? p.inj.code : null); return c==="IR"; };
+  function parkable(team){ return team.filter(p=>onActive(p) && irEligible(p) && p.irOk!==false).sort((a,b)=>(backDate(b)||0)-(backDate(a)||0)); }
   function irMoves(team){ const free = IR_SLOTS - team.filter(p=>!onActive(p)).length; return free > 0 ? parkable(team).slice(0, free) : []; }
   function outSpots(team){ const ir = irMoves(team); return team.filter(p=>onActive(p) && isOut(p) && !ir.includes(p)); }
   const openSpots = team => Math.max(0, ROSTER_ACTIVE - activeCount(team)) + irMoves(team).length;

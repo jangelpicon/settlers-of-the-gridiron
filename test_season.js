@@ -378,16 +378,19 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   { const body = (i, extra) => ({ name: "Body" + i, n: "body" + i, pos: i % 3 === 0 ? "RB" : "WR", team: "X", slot: "BN", mu: 5, pPlay: 1, ros: 200 + i, srcs: [1, 2], injLive: "ACT", injNote: "", ...(extra || {}) });
     const full = Array.from({ length: T.ROSTER_ACTIVE }, (_, i) => body(i));
     assert(T.openSpots(full) === 0 && T.irMoves(full).length === 0, "14 healthy actives, IR empty: no open spot");
-    const one = full.map((p, i) => i === 0 ? { ...p, injLive: "O", injNote: "Foot · back ~11/8" } : p);
-    assert(T.openSpots(one) === 1 && T.irMoves(one)[0].n === "body0" && T.outSpots(one).length === 0, "one OUT player + empty IR slot = one open spot via the IR move");
-    const two = full.map((p, i) => i === 0 ? { ...p, injLive: "O", injNote: "Foot · back ~11/8" } : i === 1 ? { ...p, injLive: "O", injNote: "Shoulder · back ~11/15" } : p);
-    assert(T.openSpots(two) === 1 && T.irMoves(two)[0].n === "body1" && T.outSpots(two).length === 1 && T.outSpots(two)[0].n === "body0", "two OUT players, one IR slot: the longer absence (back ~11/15) parks on IR, the other is a rental spot");
+    // ESPN parks only an IR-designated player (Jose 2026-12-01: Loveland, "O", was refused) — a plain Out is a rental spot, never an IR move
+    const outOnly = full.map((p, i) => i === 0 ? { ...p, injLive: "O", injNote: "Knee · back ~12/25" } : p);
+    assert(T.openSpots(outOnly) === 0 && T.irMoves(outOnly).length === 0 && T.outSpots(outOnly).length === 1 && T.outSpots(outOnly)[0].n === "body0", "an OUT (not IR) player is not parkable — no IR move, no open spot, he is a rental spot (Loveland)");
+    const one = full.map((p, i) => i === 0 ? { ...p, injLive: "IR", injNote: "Foot · back ~11/8" } : p);
+    assert(T.openSpots(one) === 1 && T.irMoves(one)[0].n === "body0" && T.outSpots(one).length === 0, "one IR-designated player + empty IR slot = one open spot via the IR move");
+    const two = full.map((p, i) => i === 0 ? { ...p, injLive: "IR", injNote: "Foot · back ~11/8" } : i === 1 ? { ...p, injLive: "IR", injNote: "Shoulder · back ~11/15" } : p);
+    assert(T.openSpots(two) === 1 && T.irMoves(two)[0].n === "body1" && T.outSpots(two).length === 1 && T.outSpots(two)[0].n === "body0", "two IR-designated players, one IR slot: the longer absence (back ~11/15) parks on IR, the other is a rental spot");
     const irFull = two.concat([{ ...body(99), ir: true, slot: "IR", injLive: "IR" }]);
     assert(T.openSpots(irFull) === 0 && T.irMoves(irFull).length === 0 && T.outSpots(irFull).length === 2, "IR slot already occupied: no IR move, both OUT players are rental spots, no free spot");
     const q = full.map((p, i) => i === 0 ? { ...p, injLive: "Q", injNote: "Chest" } : p);
     assert(T.openSpots(q) === 0, "a Questionable player is not parkable — no spot");
-    const short = full.slice(1).map((p, i) => i === 0 ? { ...p, injLive: "O" } : p);
-    assert(T.openSpots(short) === 2, "13 actives + one OUT: the real empty spot plus the IR move = 2");
+    const short = full.slice(1).map((p, i) => i === 0 ? { ...p, injLive: "IR" } : p);
+    assert(T.openSpots(short) === 2, "13 actives + one IR-designated: the real empty spot plus the IR move = 2");
     const notEligible = full.map((p, i) => i === 0 ? { ...p, injLive: "O", irOk: false } : p);
     assert(T.openSpots(notEligible) === 0 && T.outSpots(notEligible).length === 1, "an OUT player ESPN says cannot sit on IR is a rental spot, not a free spot");
     assert(T.backDate({ injNote: "Foot · back ~11/8" }) != null && T.backDate({ injNote: "Foot" }) == null, "return date parses from the injury note when present");
