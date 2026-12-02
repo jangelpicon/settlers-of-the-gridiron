@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-01",
- "source": "ESPN league 882823976 sync 2026-12-01 18:42 CST",
+ "source": "ESPN league 882823976 sync 2026-12-01 18:53 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -17,7 +17,8 @@
     "pos": "TE",
     "team": "LV",
     "irOk": true,
-    "slot": "BN"
+    "ir": true,
+    "slot": "IR"
    },
    {
     "name": "DeVonta Smith",
@@ -45,8 +46,7 @@
     "pos": "RB",
     "team": "JAX",
     "irOk": true,
-    "ir": true,
-    "slot": "IR"
+    "slot": "BN"
    },
    {
     "name": "Kirk Cousins",
@@ -66,13 +66,6 @@
     "name": "Blake Corum",
     "pos": "RB",
     "team": "LAR",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
-    "name": "Bo Nix",
-    "pos": "QB",
-    "team": "DEN",
     "irOk": true,
     "slot": "BN"
    },
@@ -533,7 +526,7 @@
     "pos": "RB",
     "team": "LV",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "George Pickens",
@@ -561,7 +554,7 @@
     "pos": "RB",
     "team": "NE",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Aaron Jones Sr.",
