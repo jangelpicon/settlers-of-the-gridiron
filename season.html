@@ -1930,6 +1930,18 @@
       const used = s.chain ? (s.chain.worth ? s.chain.drop : null) : s.drop;
       if (used) sim = sim.filter(p=>p.n!==used.n); // the add does not join the pool — you can't file a drop on him
     });
+    // Same-drop QB swaps are ONE claim, and ESPN's processing order decides the rest (2026-12-01: Love processes Thursday, the
+    // Wednesday QBs listed under him as "backups" would have spent Watson first and killed the Love claim). Best man is the
+    // primary; names that process with or after him are backups; names that process EARLIER are not backups — they are listed
+    // as "earlier batch", and filing one alongside the primary is a mistake.
+    const qbs = sugg.filter(x=>!x.free && x.add.pos==="QB" && x.drop);
+    if (qbs.length>1 && qbs.every(x=>x.drop.n===qbs[0].drop.n)){
+      const pc = pickChain(qbs, x=>ROS_MAX-(rosR(x.add)||ROS_MAX), x=>batchAt(x.add));
+      const prim = pc.chain[0]; prim.qbChain = { backups: pc.chain.slice(1), other: pc.other };
+      pc.chain.slice(1).forEach(x=>{ x.qbBackupOf = prim; }); pc.other.forEach(x=>{ x.qbOther = prim; });
+      const at = sugg.indexOf(qbs[0]), rest = sugg.filter(x=>!qbs.includes(x)); // primary, backups, then the earlier-batch names, in the first QB row's place
+      sugg.length = 0; rest.slice(0, at).concat(pc.chain, pc.other, rest.slice(at)).forEach(x=>sugg.push(x));
+    }
   }
   // Who would you drop to add this free agent, and is it worth it? Roster spots are fixed, so every add is a drop.
   // Drop candidate = the bench player with the least rest-of-season value (worst ROS rank). Verdict uses the same
@@ -2413,8 +2425,9 @@
       });
       let freeShown = 0, firstFree = 0;
       const holeFree = holeRows.find(r=>r.free); if (holeFree) firstFree = holeFree.pri; // the spot is already Priority N's (this-week hole); season-long free rows are its backups
-      sugg.filter(s=>!s.free || freeShown++ < 3).slice(0,6+Math.min(freeShown,3)).forEach(s=>{
+      sugg.filter(s=>!s.qbOther).filter(s=>!s.free || freeShown++ < 3).slice(0,6+Math.min(freeShown,3)).forEach(s=>{
         pri++;
+        if (s.qbChain) s.pri = pri;
         if (s.free){
           const title = s.dChamp!=null ? "title "+pp(s.dChamp)+(s.dChamp===0?" (depth only — doesn't crack your starting nine)":"")+" · " : "";
           const vs = s.ref ? (s.gain>=0?"+":"")+s.gain+" rest-of-season spots vs "+esc(s.ref.name)+" (your weakest spare, kept)" : "best available for the rest of the season";
@@ -2429,7 +2442,10 @@
         if (s.later) note = "<b>Two-step.</b> "+esc(s.later.name)+" is your "+s.later.pos+" this week and "+esc(s.add.name)+(s.add.onBye?" is on bye W"+S.week:" can't play this week")+" — dropping him now leaves that slot empty on game day. Drop "+esc(s.drop.name)+" now (bench, not in this week's lineup); <b>Tuesday, drop "+esc(s.later.name)+"</b>"+(s.drop.pos!==s.add.pos?" and re-add a "+s.drop.pos+" from the wire if you want the depth back":"")+". · "+note;
         if (s.chain && !s.chain.worth) note += " · no backup row: if "+esc(s.drop.name)+" is already gone, the next man up ("+esc(s.chain.drop.name)+" #"+s.chain.drop.ros+") isn't worth dropping for him, so this claim just fails";
         if (s.kept && s.kept.length) note += " · "+keptNote(s.kept, me, s.add, true);
-        h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop "+player(s.drop,true)+(s.later?" <span class='tag warn'>two-step · "+esc(s.later.name)+" goes Tuesday</span>":"")+(s.need?" <span class='tag good'>fills a need: "+s.add.pos+"</span>":"")+timingHtml(s.add,false)+fold("why", note+(s.fit?"<br><span class='tag warn'>"+esc(s.fit)+"</span>":"")+byeFitLine(s.add, NV)+timingNote(s.add))+"</div>";
+        if (s.qbChain && s.qbChain.other.length) note += " · <b>file this claim alone</b>: "+s.qbChain.other.slice(0,3).map(x=>esc(x.add.name)).join(", ")+(s.qbChain.other.length>3?" and "+(s.qbChain.other.length-3)+" more":"")+" process"+(s.qbChain.other.length>1?"":"es")+" earlier ("+esc(claimWhen(s.qbChain.other[0].add).short||claimWhen(s.qbChain.other[0].add).text)+") and would spend "+esc(s.drop.name)+" first";
+        if (s.qbBackupOf) note = "backup for Priority "+s.qbBackupOf.pri+" — same drop; runs in a later batch and lands only if the claims above it failed · "+note;
+        h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop "+player(s.drop,true)+(s.later?" <span class='tag warn'>two-step · "+esc(s.later.name)+" goes Tuesday</span>":"")+(s.need?" <span class='tag good'>fills a need: "+s.add.pos+"</span>":"")+(s.qbBackupOf?" <span class='tag good'>backup for Priority "+s.qbBackupOf.pri+"</span>":"")+timingHtml(s.add,false)+fold("why", note+(s.fit?"<br><span class='tag warn'>"+esc(s.fit)+"</span>":"")+byeFitLine(s.add, NV)+timingNote(s.add))+"</div>";
+        if (s.qbChain && s.qbChain.other.length) h += "<div style='margin:-2px 0 8px'><span class='muted'>Earlier batch, not backups: "+s.qbChain.other.slice(0,3).map(x=>"<b>"+esc(x.add.name)+"</b>").join(", ")+(s.qbChain.other.length>3?" +"+(s.qbChain.other.length-3)+" more":"")+" ("+esc(claimWhen(s.qbChain.other[0].add).short||claimWhen(s.qbChain.other[0].add).text)+")</span>"+fold("why", "A claim on one of them runs BEFORE Priority "+s.pri+"'s and would spend "+esc(s.drop.name)+" first, so the better claim fails. One plan per spot: file Priority "+s.pri+"; if he is taken, these will have cleared waivers and are instant adds.")+"</div>";
         if (s.chain && s.chain.worth){
           pri++;
           h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop "+player(s.chain.drop,true)+timingHtml(s.add,false)+" <span class='tag good'>backup for Priority "+(pri-1)+"</span>"+fold("why", "Fires when "+esc(s.drop.name)+" is already gone; still +"+s.chain.verdict.rosDelta+" ROS spots"+(s.chain.samePos?" · straight "+s.chain.drop.pos+"-for-"+s.chain.drop.pos+" swap":""))+"</div>";

@@ -524,7 +524,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     // computes the season-long rows against the bench MINUS the men the hole rows already spend, so read its own model.
     const LS = T.lastSheet();
     LS.holeRows.forEach(r => r.cands.forEach(c => rows.push([++pri, c.f.name, r.drop ? r.drop.name : "nobody — open roster spot"])));
-    LS.sugg.filter(s => !s.free || freeLeft-- > 0).slice(0, 6 + Math.min(3 - Math.max(freeLeft, 0), 3)).forEach(s => { rows.push([++pri, s.add.name, s.free ? "nobody — open roster spot" : s.drop.name]); if (s.chain && s.chain.worth) rows.push([++pri, s.add.name, s.chain.drop.name]); });
+    // earlier-batch QB names under a same-drop primary are not rows (2026-12-01 Love/Watson): the page lists them as "earlier batch"
+    LS.sugg.filter(s => !s.qbOther).filter(s => !s.free || freeLeft-- > 0).slice(0, 6 + Math.min(3 - Math.max(freeLeft, 0), 3)).forEach(s => { rows.push([++pri, s.add.name, s.free ? "nobody — open roster spot" : s.drop.name]); if (s.chain && s.chain.worth) rows.push([++pri, s.add.name, s.chain.drop.name]); });
     SC.forEach(s => (s.chain || [s.add]).forEach(c => rows.push([++pri, c.name, s.drop ? s.drop.name : "nobody — open roster spot"])));
     const rendered = (wtxt2.slice(wtxt2.indexOf("Your claim sheet")).match(/Priority \d+ · /g) || []).map(m => +m.match(/\d+/)[0]);
     const emptyWire = /Nothing on the wire is a clear season-long upgrade/.test(wtxt2);
