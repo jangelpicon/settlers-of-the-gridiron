@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-01",
- "source": "ESPN league 882823976 sync 2026-12-01 06:18 CST",
+ "source": "ESPN league 882823976 sync 2026-12-01 18:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -114,26 +114,18 @@
   ],
   "SACK OF WHEAT": [
    {
-    "name": "Puka Nacua",
-    "pos": "WR",
-    "team": "LAR",
-    "irOk": true,
-    "ir": true,
-    "slot": "IR"
-   },
-   {
     "name": "Rashee Rice",
     "pos": "WR",
     "team": "KC",
     "irOk": true,
-    "slot": "WR"
+    "slot": "FLEX"
    },
    {
     "name": "Breece Hall",
     "pos": "RB",
     "team": "NYJ",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Kyren Williams",
@@ -147,14 +139,14 @@
     "pos": "QB",
     "team": "DAL",
     "irOk": true,
-    "slot": "BN"
+    "slot": "QB"
    },
    {
     "name": "Carnell Tate",
     "pos": "WR",
     "team": "TEN",
     "irOk": true,
-    "slot": "BN"
+    "slot": "WR"
    },
    {
     "name": "DK Metcalf",
@@ -168,7 +160,7 @@
     "pos": "QB",
     "team": "JAX",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    },
    {
     "name": "Luther Burden III",
@@ -283,7 +275,7 @@
     "pos": "RB",
     "team": "GB",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Minnesota Vikings",
@@ -297,7 +289,7 @@
     "pos": "RB",
     "team": "TEN",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "RB"
    },
    {
     "name": "Emeka Egbuka",
@@ -325,7 +317,7 @@
     "pos": "RB",
     "team": "IND",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    }
   ],
   "Unnecessary Sanctions": [
