@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-01",
- "source": "ESPN league 882823976 sync 2026-12-01 19:00 CST",
+ "source": "ESPN league 882823976 sync 2026-12-01 19:19 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -813,7 +813,7 @@
     "pos": "RB",
     "team": "KC",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Zay Flowers",
@@ -842,7 +842,7 @@
     "pos": "WR",
     "team": "GB",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "WR"
    },
    {
     "name": "Jayden Daniels",
@@ -877,7 +877,7 @@
     "pos": "WR",
     "team": "HOU",
     "irOk": true,
-    "slot": "WR"
+    "slot": "BN"
    },
    {
     "name": "Xavier Hutchinson",
