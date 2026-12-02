@@ -1538,7 +1538,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
         const without = ps.filter(p => p.n !== qb.n), own = T.tradeTalent(ps) - T.tradeTalent(without), full = 420 - vr(qb);
         const after = T.tradeLineup(without).slots.find(s => s.slot === "QB"), hole = T.replFill(T.tradeLineup(without).slots).find(h => h.slot === "QB");
         const repl = after.p ? 420 - vr(after.p) : hole.v, oldOwn = T.strength(ps) - T.strength(without);
-        assert(own > 0 && own === full - repl && oldOwn === 0, t + ": " + qb.name + " is not valued near 0 to his own team — worth +" + own + " (ROS " + full + " − replacement " + (after.p ? after.p.name : hole.src) + " " + repl + "); bye-skipping math had him at " + oldOwn);
+        // The identity is the invariant. "worth > 0" only holds while the replacement is worse than him; with Love (ROS #70) on the wire
+        // 2026-12-01, Cousins (#96, on bye) is correctly worth LESS than his replacement to Bad Hombres (−27), not ~0.
+        assert(own === full - repl && oldOwn === 0 && (own > 0 || repl > full), t + ": " + qb.name + " is valued on the bye-present math — worth " + (own >= 0 ? "+" : "") + own + " (ROS " + full + " − replacement " + (after.p ? after.p.name : hole.src) + " " + repl + (repl > full ? ", the wire beats him" : "") + "); bye-skipping math had him at " + oldOwn);
       } else assert(qbSlot.p && vr(qbSlot.p) < vr(qb), t + ": " + qb.name + " is a backup (" + qbSlot.p.name + " starts on valuation rank #" + vr(qbSlot.p) + " vs #" + vr(qb) + "), so his ~0 marginal value to them is correct, not the bye bug"); // valuation rank, not FP's: the slate lens moved Stafford #92→#105 behind Cousins #98→#93 (2026-11-19)
       assert(T.strength(ps) === T.strength(ps.filter(p => p.n !== qb.n)) || !qb.onBye, t + ": strength() fence intact — still skips the bye-week QB this week (Roster talent column unchanged)");
     });
