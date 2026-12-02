@@ -510,7 +510,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(r.chain.length === 2 && r.chain[0].name === "Second", "backups that do clear the bar stay, best projection first (" + r.chain.map(c => c.name).join(" > ") + ")");
   const soon = new Date(Date.now() + 2 * 3600000).toISOString().replace(/\.\d+Z$/, "Z"), later = new Date(Date.now() + 3 * 86400000).toISOString().replace(/\.\d+Z$/, "Z");
   // per-player ESPN timing (2026-11-03): both process in tomorrow's batch — after Tonight's kick, before Sunday's
-  if (espnPool) { espnPool.waivers = espnPool.waivers || {}; espnPool.waivers.tonight = { status: "WAIVERS", processAt: Date.now() + 24 * 3600000 }; espnPool.waivers.sunday = { status: "WAIVERS", processAt: Date.now() + 24 * 3600000 }; }
+  // ONE stamp for both: two Date.now() calls ticked a millisecond apart once (2026-12-01 10 PM run), which read as two batches and
+  // put the late Tonight claim first as "the earlier batch".
+  const batchMs = Date.now() + 24 * 3600000;
+  if (espnPool) { espnPool.waivers = espnPool.waivers || {}; espnPool.waivers.tonight = { status: "WAIVERS", processAt: batchMs }; espnPool.waivers.sunday = { status: "WAIVERS", processAt: batchMs }; }
   r = T.streamStatusRaw([mkDst("Mine Mid", 7.4, "DST9", wk + 2)], [{ ...mkDst("Tonight", 11.0, "DST3", wk + 3), game: { kick: soon } }, { ...mkDst("Sunday", 10.6, "DST12", wk + 3), game: { kick: later } }], "mu")[0];
   assert(r.chain.map(c => c.name).join(">") === "Sunday>Tonight" && r.chain[1].claimLate === true && r.chain[0].claimLate === false, "a candidate whose claim processes after his kickoff is flagged and ranked behind the on-time claim (" + r.chain.map(c => c.name + (c.claimLate ? "⚠" : "")).join(" > ") + ")");
   r = T.streamStatusRaw(fullMe, kFA, "mu").find(st => st.pos === "K");
