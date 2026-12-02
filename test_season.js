@@ -429,7 +429,12 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       if (!nv || (!nv.out.length && !nv.holes.length)) { assert(!box, t + ": nobody on bye next week and no hole → no Next-week box"); }
       else {
         assert(box && new RegExp("Next week \\(W" + nv.week + "\\)").test(bt) && nv.out.every(p => bt.indexOf(p.name) >= 0), t + ": Next-week box names the week and everyone on bye (" + nv.out.map(p => p.name).join(", ") + ")");
-        if (nv.holes.length) {
+        // The page only knows who sits when league history is injected (not here) — judge the sat case by the page's own line;
+        // the durable sat-next-week fixture lives in the "Sat week" block below.
+        const sitsNext = /you sit \(no matchup\)/.test(bt);
+        if (sitsNext) { // a sat week has no lineup to fill (SACK OF WHEAT W14, 2026-12-01)
+          assert(/you sit/.test(bt) && !new RegExp("fills your W" + nv.week + " ").test(wt), t + ": sits W" + nv.week + " → the Next-week line says so and no W" + nv.week + " hole rows are on the sheet");
+        } else if (nv.holes.length) {
           const sheetTxt = wt.slice(wt.indexOf("Your claim sheet"));
           const holeRowsTxt = sheetTxt.split(/Priority \d+ · /).slice(1).filter(r => new RegExp("fills your W" + nv.week + " ").test(r));
           assert(new RegExp("hole: " + nv.holes.join(", ")).test(bt) && (/see Priority \d+/.test(bt) ? holeRowsTxt.length > 0 : /nothing on the wire plays/.test(bt)), t + ": Next-week line names the hole(s) " + nv.holes.join(", ") + " and points at claim rows (or says nothing plays)");
@@ -1721,6 +1726,12 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     hx.schedule = hx.schedule.map(r => (r.w === hx.currentWeek && (r.home === rosters.me || r.away === rosters.me)) ? { ...r, home: rosters.me, away: null, ap: null } : r);
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, hx);
     assert(T.weeklyStreamClaims().length === 0 && /You sit this week/.test(d.getElementById("tab-waivers").textContent), "when I sit, the claim sheet has no K/DST stream and says why");
+    // Synthetic, durable: I sit NEXT week → no next-week hole rows, the Next-week line says so (SACK OF WHEAT W14, 2026-12-01: three "W14 TE hole" claims for a week that counts ×0).
+    { const hn = JSON.parse(JSON.stringify(histReal)); const nw = hn.currentWeek + 1;
+      hn.schedule = hn.schedule.filter(r => !(r.w === nw && (r.home === rosters.me || r.away === rosters.me))).concat([{ w: nw, home: rosters.me, away: null, hp: 0, ap: null, winner: "UNDECIDED" }]);
+      T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, hn);
+      const wtn = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " "), bxn = d.getElementById("nextweek-box");
+      assert(bxn && /you sit \(no matchup\)/.test(bxn.textContent) && !new RegExp("fills your W" + nw + " ").test(wtn) && !T.lastSheet().holeRows.some(r => r.when === "W" + nw), "when I sit next week the sheet has no W" + nw + " hole rows and the Next-week line says I sit"); }
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
     { // when I am the one sitting (ur done, Week 11 2026) judge a team that plays — the verdicts are about the viewed team
       const playing = (histReal.schedule || []).find(r => r.w === histReal.currentWeek && r.home && r.away);

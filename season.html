@@ -1885,7 +1885,7 @@
     if (N.depth.length) h += (N.needs.length?" · ":"")+N.depth.map(p=>"<b>"+p+" depth</b> — no bench "+p).join(" · ");
     return h + fold("what this means", "Starter gaps: how far your starter ranks below what the median opponent runs in the same slot. Everything below is ordered and tagged against this list.")+"</div>";
   }
-  function waiverSuggestions(me, bench, fa){
+  function waiverSuggestions(me, bench, fa, usedOpen){
     const board = waiverBoard(me, bench, fa.filter(f=>f.ros!=null && !["K","DST"].includes(f.pos)));
     const N = teamNeeds();
     const toItem = b => ({ drop:b.drop, add:b.fa, gain:b.verdict.rosDelta, agree: b.verdict.seasonDelta!=null, seasonDelta: b.verdict.seasonDelta, fit: fitNote(b.fa, me), need: N.needPos.has(b.fa.pos), key: b.verdict.key, text: b.verdict.text, starts: b.verdict.starts, displaced: b.verdict.displaced, free: !!b.verdict.free, ref: b.verdict.ref || null, kept: b.verdict.kept || null, later: b.verdict.later || null,
@@ -1897,7 +1897,7 @@
     const byFitThenGain = (a,b)=> ((a.fit?1:0)-(b.fit?1:0)) || ((b.free?1:0)-(a.free?1:0)) || (dc(b)-dc(a)) || ((b.need?1:0)-(a.need?1:0)) || ((b.gain||0)-(a.gain||0));
     const sugg = board.filter(b=>b.verdict.key==="add").map(toItem).sort(byFitThenGain);
     const marginal = board.filter(b=>["marginal","split"].includes(b.verdict.key)).map(toItem).sort(byFitThenGain);
-    chainClaims(sugg, me, bench);
+    chainClaims(sugg, me, bench, usedOpen);
     return { sugg, marginal, needs: N };
   }
   // Chained claims: walk the ladder assuming every claim above LANDED, so each later claim knows who's
@@ -1906,12 +1906,12 @@
   // simply die when the ones above land. A landed add is NOT a drop candidate: ESPN only lets you file a
   // claim dropping a player you own right now (2026-10-26 Jose: "how can I drop a player I do not have" —
   // Priority 4 said drop Jordan Mason, who was Priority 1's add). Backups must be fileable tonight.
-  function chainClaims(sugg, me, bench){
+  function chainClaims(sugg, me, bench, usedOpen){
     let sim = bench.filter(p=>!["K","DST"].includes(p.pos)).slice();
     // Open roster spot: the first `open` free rows take the spot(s). Every later free row is a BACKUP for the spot —
     // ESPN fails a no-drop claim on a full roster, so it lands only if the ones above were taken. Rows with a drop
     // (season-long upgrades) stay as they are: if they land on a still-open roster, fine, the spot is still open.
-    let open = openSpots(me);
+    let open = Math.max(0, openSpots(me) - (usedOpen||0)); // a this-week hole row may already hold the spot
     sugg.forEach(s=>{ if (!s.free) return; if (open>0){ s.backup=false; open--; } else s.backup=true; });
     sugg.forEach((s,i)=>{
       s.chain = null;
@@ -2260,8 +2260,11 @@
       const moves = irMoves(me), healthy = me.filter(p=>!isOut(p));
       outs.forEach(p=>{
         const note = p.injNote ? " · "+esc(p.injNote) : "";
-        if (moves.includes(p)){ ctx.push("🩹 <b>"+esc(p.name)+"</b> out"+note+" → <b>move him to your IR slot</b> (opens a spot, no drop — do this first)"); return; }
-        const line = "🩹 <b>"+esc(p.name)+"</b> out"+note+" · 0 pts this week (ROS #"+(p.ros!=null?p.ros:"–")+", back "+fmtBack(p)+")";
+        // The IR move opens the spot (Step 0) — it does not fill his slot. Before 2026-12-01 this path returned here, so the
+        // moment SACK OF WHEAT's IR slot emptied the Loveland row vanished and the only TE rows left were next week's.
+        const viaIR = moves.includes(p);
+        const line = viaIR ? "🩹 <b>"+esc(p.name)+"</b> out"+note+" → <b>move him to your IR slot</b> (opens a spot, no drop — do this first)"
+                           : "🩹 <b>"+esc(p.name)+"</b> out"+note+" · 0 pts this week (ROS #"+(p.ros!=null?p.ros:"–")+", back "+fmtBack(p)+")";
         // His slot froze when his game kicked: the slot that scored his 0 cannot take anyone this week (2026-11-27 Loveland, CHI@DET
         // final on Thursday — the sheet still sold Strange as "+11.3 this week"). Context line only; next week's lineup and the
         // rest-of-season lens (returnWeek) decide whether he is a hole or a keep.
@@ -2274,7 +2277,7 @@
         const rentals = fa.filter(f=>FLEX.includes(f.pos) && f.mu!=null && f.pPlay>0 && !f.onBye && !liveState(f)).map(f=>({ f, L: optimalLineup(healthy.concat([f]), lineupKey()) })).filter(x=>x.L.used.has(x.f.n))
           .map(x=>({ f:x.f, gain: Math.round((lineupPts(x.L)-lineupPts(L0))*10)/10, slot: (x.L.slots.find(y=>y.p && y.p.n===x.f.n)||{}).slot })).filter(x=>x.gain>=minGain).sort((a,b)=>b.gain-a.gain || b.f.mu-a.f.mu).slice(0,3);
         if (!rentals.length){ ctx.push(line+" · "+(hole0 ? "nothing on the wire would start for you — keep him" : "your bench covers his slot — nothing on the wire beats the cover by "+STREAM_BAR.toFixed(0)+"+ points, no move")); return; }
-        holeRows.push({ why: esc(p.name)+" out", when: "this week", kick: true, ctxIndex: ctx.length, base: healthy, minGain, cands: rentals.map(x=>({ f:x.f, score:x.gain, note:"+"+x.gain.toFixed(1)+" to your lineup this week · starts "+x.slot })) });
+        holeRows.push({ why: esc(p.name)+" out", when: "this week", kick: true, free: viaIR, ctxIndex: ctx.length, base: healthy, minGain, cands: rentals.map(x=>({ f:x.f, score:x.gain, note:"+"+x.gain.toFixed(1)+" to your lineup this week · starts "+x.slot })) });
         ctx.push(line);
       });
     }
@@ -2303,7 +2306,11 @@
     }
     // --- next week: byes + IR → holes, and the free agents who actually PLAY that week (Jose 2026-11-03) ---
     let nwIndex = -1;
-    if (NV && (NV.out.length || NV.holes.length)){
+    // A week this team sits (fantasy bye) has no lineup to fill — no hole rows, no claims for it. SACK OF WHEAT 2026-12-01: sat W14,
+    // the sheet still led with three "W14 TE hole" claims for a week that counts ×0 in the lens.
+    const sitsNext = !!(NV && ((HIST && HIST.schedule) || []).some(r=>r.w===NV.week && ((r.home===R.me && r.away==null) || (r.away===R.me && r.home==null))));
+    if (NV && sitsNext){ nwIndex = ctx.length; ctx.push("📅 <b>Next week (W"+NV.week+")</b> · you sit (no matchup) — nothing to fill, that week counts ×0"); }
+    else if (NV && (NV.out.length || NV.holes.length)){
       let line = "📅 <b>Next week (W"+NV.week+")</b> · "+(NV.key==="muNext" ? "by next-week projections" : "by rest-of-season rank (next-week projections not posted yet)")+" · on bye: "+(NV.out.length ? NV.out.map(p=>esc(p.name)+" ("+p.pos+")").join(", ") : "nobody")
         + " · "+(NV.holes.length ? "<b>hole: "+NV.holes.join(", ")+"</b>" : "bench covers it"+(NV.covers && NV.covers.length ? " — <b>"+NV.covers.map(p=>esc(p.name)).join(", ")+"</b> start"+(NV.covers.length>1?"":"s")+" that week and stay"+(NV.covers.length>1?"":"s")+" off the drop ladder" : ""));
       const byPos = {}; NV.holes.forEach(hl=>{ const b = hl==="FLEX" ? "FLEX" : hl.replace(/\d$/,""); byPos[b] = (byPos[b]||0)+1; });
@@ -2335,9 +2342,12 @@
     });
     // --- drops down the ladder: each hole row spends a different man; what's left feeds the season-long rows ---
     let ladder = bench.slice(); const holeAdds = new Set();
+    let freeLeft = openSpots(me); // an empty slot or the IR move: the first hole row that asked for it claims with no drop
     holeRows.forEach(r=>{
       const pc = pickChain(r.cands, c => c.score, c => batchAt(c.f)); r.cands = pc.chain; r.other = pc.other;
       const f0 = r.cands[0].f, tw = r.when==="this week" && !!P;
+      if (r.free && freeLeft>0){ r.drop = null; freeLeft--; r.cands.concat(r.other).forEach(c=>holeAdds.add(c.f.n)); return; }
+      r.free = false;
       // A this-week row is judged on the ACTUAL swap (swapGain): a ladder man who is in this week's lineup is spendable only if
       // dropping him still nets the row's bar. 2026-11-12 Strange/Warren: the ladder's worst man was this week's TE.
       const lad = tw ? ladder.filter(p=>{ const g = swapGain(r.base||me, p, f0); return g==null || g >= r.minGain; }) : ladder;
@@ -2347,7 +2357,7 @@
       if (tw && r.drop) r.cands.forEach(c=>{ const g = swapGain(r.base||me, r.drop, c.f); if (g!=null) c.note += " · "+(g>=0?"+":"")+g.toFixed(1)+" net once "+r.drop.name+" is dropped"; });
       if (r.drop) ladder = ladder.filter(p=>p.n!==r.drop.n); r.cands.concat(r.other).forEach(c=>holeAdds.add(c.f.n)); });
     holeRows = holeRows.filter(r=>!r.dead);
-    const { sugg, marginal, needs: N } = waiverSuggestions(me, ladder, fa.filter(f=>!holeAdds.has(f.n)));
+    const { sugg, marginal, needs: N } = waiverSuggestions(me, ladder, fa.filter(f=>!holeAdds.has(f.n)), openSpots(me)-freeLeft); // spots the hole rows already took
     // Is a hole fill ALSO a season-long upgrade (full-bench lens), or just a rental? Say so on his row.
     const fullSL = {}; waiverSuggestions(me, bench, fa).sugg.forEach(x=>{ fullSL[x.add.n] = x; });
     holeRows.forEach(r=>r.cands.forEach(c=>{ const x = fullSL[c.f.n]; c.season = x ? "also a season-long upgrade"+(x.dChamp!=null?" · title "+pp(x.dChamp):"")+" · +"+x.gain+" ROS spots" : "one-week rental, not a season-long upgrade"; }));
@@ -2391,12 +2401,13 @@
           const kick = r.kick && c.f.game && c.f.game.kick ? " · kicks "+esc(kickText(c.f.game))+" — instant add before then; a waiver claim lands after the game" : "";
           const also = r.also ? (c.f.bye===r.also.week ? " · on bye W"+r.also.week+", does not cover that week" : " · also fills "+r.also.why+" · plays W"+r.also.week) : "";
           const note = (i===0 ? "fills "+r.why+" · "+c.note
-                             : "backup for Priority "+r.pri+" — same drop; "+(batchAt(c.f)>batchAt(r.cands[0].f) ? "runs in a later batch and lands only if the claims above it failed" : "fires only if "+esc(r.cands[i-1].f.name)+" is taken by a team ahead of you in waiver priority")+" · "+c.note)+also+" · "+c.season+kick;
-          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+holeLine(c.f)+" &nbsp;➖ Drop "+(r.drop ? player(r.drop,true) : "<span class='muted'>nobody — open roster spot</span>")+" <span class='tag good'>"+(r.when==="this week" ? "this week"+(r.also ? " + W"+r.also.week : "") : "W"+NV.week+" hole")+"</span>"+timingHtml(c.f, r.when==="this week")+fold("why", note+timingNote(c.f))+"</div>";
+                             : "backup for Priority "+r.pri+" — same "+(r.drop?"drop":"spot")+"; "+(batchAt(c.f)>batchAt(r.cands[0].f) ? "runs in a later batch and lands only if the claims above it failed" : "fires only if "+esc(r.cands[i-1].f.name)+" is taken by a team ahead of you in waiver priority")+" · "+c.note)+also+" · "+c.season+kick;
+          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+holeLine(c.f)+" &nbsp;➖ Drop "+(r.drop ? player(r.drop,true) : "<span class='muted'>nobody — open roster spot"+(r.free && irMoves(me).length ? " (after Step 0, the IR move)" : "")+"</span>")+" <span class='tag good'>"+(r.when==="this week" ? "this week"+(r.also ? " + W"+r.also.week : "") : "W"+NV.week+" hole")+"</span>"+timingHtml(c.f, r.when==="this week")+fold("why", note+timingNote(c.f))+"</div>";
         });
         if (r.other && r.other.length) h += "<div class='muted' style='margin:-2px 0 8px'>Earlier batch, not backups: "+r.other.map(c=>"<b>"+esc(c.f.name)+"</b> ("+esc(claimWhen(c.f).short||claimWhen(c.f).text)+")").join(", ")+fold("why", "A claim on one of them runs BEFORE Priority "+r.pri+"'s and would spend "+(r.drop?esc(r.drop.name):"the roster spot")+" first; Priority "+r.pri+" is worth waiting for. One plan per hole.")+"</div>";
       });
       let freeShown = 0, firstFree = 0;
+      const holeFree = holeRows.find(r=>r.free); if (holeFree) firstFree = holeFree.pri; // the spot is already Priority N's (this-week hole); season-long free rows are its backups
       sugg.filter(s=>!s.free || freeShown++ < 3).slice(0,6+Math.min(freeShown,3)).forEach(s=>{
         pri++;
         if (s.free){
