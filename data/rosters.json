@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-02",
- "source": "ESPN league 882823976 sync 2026-12-02 02:00 CST",
+ "updated": "2026-12-04",
+ "source": "ESPN league 882823976 sync 2026-12-04 11:45 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -53,7 +53,7 @@
     "pos": "QB",
     "team": "MIN",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    },
    {
     "name": "Denver Broncos",
@@ -67,21 +67,7 @@
     "pos": "RB",
     "team": "LAR",
     "irOk": true,
-    "slot": "BN"
-   },
-   {
-    "name": "Josh Downs",
-    "pos": "WR",
-    "team": "KC",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
-    "name": "Jason Sanders",
-    "pos": "K",
-    "team": "NYJ",
-    "irOk": true,
-    "slot": "K"
+    "slot": "FLEX"
    },
    {
     "name": "Javonte Williams",
@@ -95,12 +81,33 @@
     "pos": "RB",
     "team": "JAX",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Brenton Strange",
     "pos": "TE",
     "team": "JAX",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "Chris Boswell",
+    "pos": "K",
+    "team": "PIT",
+    "irOk": true,
+    "slot": "K"
+   },
+   {
+    "name": "Jordan Love",
+    "pos": "QB",
+    "team": "GB",
+    "irOk": true,
+    "slot": "QB"
+   },
+   {
+    "name": "Mike Gesicki",
+    "pos": "TE",
+    "team": "CIN",
     "irOk": true,
     "slot": "TE"
    }
@@ -163,13 +170,6 @@
     "slot": "WR"
    },
    {
-    "name": "Jacksonville Jaguars",
-    "pos": "DST",
-    "team": "JAX",
-    "irOk": true,
-    "slot": "DST"
-   },
-   {
     "name": "Evan McPherson",
     "pos": "K",
     "team": "CIN",
@@ -184,13 +184,6 @@
     "slot": "RB"
    },
    {
-    "name": "Colston Loveland",
-    "pos": "TE",
-    "team": "CHI",
-    "irOk": true,
-    "slot": "TE"
-   },
-   {
     "name": "Jordyn Tyson",
     "pos": "WR",
     "team": "NO",
@@ -203,6 +196,20 @@
     "team": "HOU",
     "irOk": true,
     "slot": "BN"
+   },
+   {
+    "name": "Kyle Pitts Sr.",
+    "pos": "TE",
+    "team": "ATL",
+    "irOk": true,
+    "slot": "TE"
+   },
+   {
+    "name": "Green Bay Packers",
+    "pos": "DST",
+    "team": "GB",
+    "irOk": true,
+    "slot": "DST"
    }
   ],
   "Resting Blitz Face": [
@@ -292,13 +299,6 @@
     "slot": "BN"
    },
    {
-    "name": "Ryan Flournoy",
-    "pos": "WR",
-    "team": "DAL",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Ladd McConkey",
     "pos": "WR",
     "team": "LAC",
@@ -309,6 +309,13 @@
     "name": "Jonathan Taylor",
     "pos": "RB",
     "team": "IND",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "Joe Milton III",
+    "pos": "QB",
+    "team": "PHI",
     "irOk": true,
     "slot": "BN"
    }
@@ -347,7 +354,7 @@
     "pos": "DST",
     "team": "HOU",
     "irOk": true,
-    "slot": "BN"
+    "slot": "DST"
    },
    {
     "name": "Ka'imi Fairbairn",
@@ -410,7 +417,7 @@
     "pos": "DST",
     "team": "WAS",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    }
   ],
   "The Brady Bunch": [
@@ -661,7 +668,7 @@
     "pos": "DST",
     "team": "PIT",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    },
    {
     "name": "Zach Charbonnet",
@@ -681,6 +688,27 @@
     "name": "Saquon Barkley",
     "pos": "RB",
     "team": "PHI",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "Philadelphia Eagles",
+    "pos": "DST",
+    "team": "PHI",
+    "irOk": true,
+    "slot": "DST"
+   },
+   {
+    "name": "AJ Barner",
+    "pos": "TE",
+    "team": "SEA",
+    "irOk": true,
+    "slot": "TE"
+   },
+   {
+    "name": "Jalen Coker",
+    "pos": "WR",
+    "team": "CAR",
     "irOk": true,
     "slot": "BN"
    }
@@ -772,13 +800,6 @@
     "slot": "K"
    },
    {
-    "name": "Emmett Johnson",
-    "pos": "RB",
-    "team": "KC",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Tampa Bay Buccaneers",
     "pos": "DST",
     "team": "TB",
@@ -786,9 +807,16 @@
     "slot": "DST"
    },
    {
-    "name": "Deshaun Watson",
+    "name": "Dallas Goedert",
+    "pos": "TE",
+    "team": "PHI",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "Cam Ward",
     "pos": "QB",
-    "team": "CLE",
+    "team": "TEN",
     "irOk": true,
     "slot": "BN"
    }
@@ -813,7 +841,7 @@
     "pos": "RB",
     "team": "KC",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "RB"
    },
    {
     "name": "Zay Flowers",
@@ -835,7 +863,7 @@
     "pos": "RB",
     "team": "NYG",
     "irOk": true,
-    "slot": "RB"
+    "slot": "FLEX"
    },
    {
     "name": "Christian Watson",
@@ -880,13 +908,6 @@
     "slot": "BN"
    },
    {
-    "name": "Xavier Hutchinson",
-    "pos": "WR",
-    "team": "HOU",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Dalton Schultz",
     "pos": "TE",
     "team": "HOU",
@@ -894,11 +915,18 @@
     "slot": "BN"
    },
    {
-    "name": "Los Angeles Rams",
+    "name": "Buffalo Bills",
     "pos": "DST",
-    "team": "LAR",
+    "team": "BUF",
     "irOk": true,
     "slot": "DST"
+   },
+   {
+    "name": "Tyler Allgeier",
+    "pos": "RB",
+    "team": "ARI",
+    "irOk": true,
+    "slot": "BN"
    }
   ]
  }
