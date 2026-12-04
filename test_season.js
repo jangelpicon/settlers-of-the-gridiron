@@ -61,7 +61,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const seasonOver = p => p.ros == null && /^(O|IR|SUSP)$/.test(p.injLive || (p.inj && p.inj.code) || "") && (T.returnWeek(p) == null || T.returnWeek(p) > 18); // fallback mode: no live feed, the weekly file's code
   assert(me0.every(p => p.ros != null || seasonOver(p)), "every rostered player resolves to a rest-of-season rank (season-ending injuries excused: " + (me0.filter(seasonOver).map(p => p.name + ", " + (p.injNote || (p.inj && p.inj.note) || p.injLive || (p.inj && p.inj.code))).join("; ") || "none") + ")");
   // FantasyPros omits bye-week AND out/IR/suspended players from its weekly ranks (Jeremiyah Love OUT, Week 6 2026 held the deploy twice).
-  const sidelined = p => p.onBye || /^(O|IR|SUSP)$/.test(p.injLive || "") || (p.inj && /^(O|IR|SUSP)$/.test(p.inj.code)) || p.noTeam;
+  // Doubtful counts as sidelined here too: FantasyPros omits him from the weekly ranks and ESPN/Sleeper zero him, the same data
+  // state as OUT (Goedert, D "back ~12/6", held the deploy 12/3 and 12/4 2026). The page already cuts D to 25% with a zero floor.
+  const sidelined = p => p.onBye || /^(D|O|IR|SUSP)$/.test(p.injLive || "") || (p.inj && /^(D|O|IR|SUSP)$/.test(p.inj.code)) || p.noTeam;
   assert(me0.filter(p => ["QB","RB","WR","TE"].includes(p.pos) && !sidelined(p)).every(p => p.wkRank != null), "every skill player not on bye / out resolves to a Week " + season.week + " rank (FantasyPros omits bye-week and OUT players; sidelined: " + (me0.filter(sidelined).map(p => p.name).join(", ") || "none") + ")");
   assert(me0.filter(p => p.onBye).every(p => p.wkRank == null || p.pPlay === 0), "bye-week players carry no startable weekly rank (" + (me0.filter(p => p.onBye).map(p => p.name).join(", ") || "none on bye") + ")");
   assert(/consensus ranks/.test(d.getElementById("tab-lineup").textContent), "fallback mode says it is using consensus ranks");
@@ -660,7 +662,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     console.log("== Drop ladder: bye-week fill-ins are bench, bye starters are not drops ==");
     { let teams = 0;
       Object.keys(rosters.teams).forEach(t => { T.setTeamParam("team=" + encodeURIComponent(t)); const tm = T.getRosters().teams[t].map(T.info); const L = T.tradeLineup(tm); const DOt = T.dropOrder(); teams++;
-        const skillBench = L.bench.filter(p => !["K", "DST"].includes(p.pos) && !(p.ir || p.slot === "IR")); // IR-slot holders are off the ladder by rule (2026-11-21)
+        const skillBench = L.bench.filter(p => !["K", "DST"].includes(p.pos) && !(p.ir || p.slot === "IR") && !T.hurtKeep(p)); // IR-slot holders (2026-11-21) and hurt keeps with a return date (2026-12-04) are off the ladder by rule
         assert(DOt.every(p => !L.used.has(p.n)), t + ": no rest-of-season starter (bye-present) is on the drop ladder (" + DOt.filter(p => L.used.has(p.n)).map(p => p.name).join(", ") + ")");
         assert(skillBench.every(p => DOt.some(q => q.n === p.n)) && DOt.length === skillBench.length, t + ": every rest-of-season bench skill player is on the ladder (" + DOt.length + "/" + skillBench.length + ")"); });
       console.log("  ladder lens checked on " + teams + " teams");
@@ -2078,6 +2080,16 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     must(T.returnWeek(outBack) === nw, "the return date maps to the NFL week it falls in (W" + nw + ", got W" + T.returnWeek(outBack) + ")");
     must(T.undraftable(outBack) === true && T.undraftable(outBack, nw) === false && T.undraftable(outBack, "ros") === false, "OUT with a return date next week: unusable this week, usable next week and for the rest of the season");
     must(T.undraftable({ injLive: "O", injNote: "Knee", pPlay: 0 }, nw) === true && T.undraftable(Object.assign({ slot: "IR", ir: true }, outBack), nw) === true, "OUT with no return date stays out; an IR-slot holder stays out even with a return date (he needs a roster move first)");
+    // Hurt guard (2026-12-04, Goedert): a sidelined man with an in-season return date is off the drop ladder — FP's ROS rank and
+    // ESPN's season number both carry the injury, so a season-long swap judged now is the injury talking. Doubtful counts; no
+    // return date, a return date already behind us, a return after the final week, or an IR-slot holder do not (their own rules).
+    const pastSun = new Date(tue.getTime() - 2 * 86400000), past = "Knee · back ~" + (pastSun.getMonth() + 1) + "/" + pastSun.getDate();
+    must(T.hurtKeep(outBack) === true && T.hurtKeep({ injLive: "D", injNote: back, pPlay: 0.25, pos: "TE" }) === true, "OUT or Doubtful with a return date inside the season is a hurt keep, off the drop ladder");
+    must(T.hurtKeep({ injLive: "O", injNote: "Knee", pPlay: 0 }) === false && T.hurtKeep({ injLive: "O", injNote: past, pPlay: 0 }) === false && T.hurtKeep({ injLive: "O", injNote: "Knee · back ~2/15", pPlay: 0 }) === false && T.hurtKeep(Object.assign({ slot: "IR", ir: true }, outBack)) === false && T.hurtKeep({ injLive: "Q", injNote: back, pPlay: 0.75 }) === false, "no return date, a return date already behind us, a return after the season, an IR-slot holder, or a Questionable man are not hurt keeps");
+    { const meK = rosters.teams[rosters.me].map(T.info), hk = T.hurtKeeps(meK), lad = T.ladderBench(meK), LSk = T.lastSheet(), wtk = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
+      must(hk.every(p => !lad.some(q => q.n === p.n)), "every hurt keep is off the drop ladder (" + (hk.map(p => p.name).join(", ") || "none on my bench today") + ")");
+      must(hk.every(p => ![].concat(LSk.holeRows.map(r => r.drop), LSk.sugg.map(x => x.drop), LSk.marginal.map(x => x.drop)).filter(Boolean).some(q => q.n === p.n) && !new RegExp("Drop " + rx(p.name).source).test(wtk)), "no claim row on my sheet spends a hurt keep");
+      must(hk.every(p => new RegExp(rx(p.name).source + " .*back W\\d+ · kept — not a drop while he is hurt").test(wtk)), "every hurt keep is listed under the ladder with his return week"); }
     // Synthetic Loveland on MY roster: my best TE goes OUT, back next Sunday, ESPN's season number collapses.
     const me0 = rosters.teams[rosters.me].map(T.info);
     // A TE on bye next week (McBride, ARI bye W14, 2026-12-01) can't stand in for "back next week" — he is legitimately unavailable.
