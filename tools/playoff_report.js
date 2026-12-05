@@ -87,7 +87,7 @@ function renderHtml(V) {
     if (B.resting.length) { h += 40; parts.push(`<div class="note">Bye this round: ${B.resting.map(r => `(${r.seed}) ${esc(r.team)}`).join(", ")}</div>`); }
     sec("Title odds");
     B.title.forEach(t => { h += 64; parts.push(`<div class="trow"><div class="name"><span class="sd">${t.seed}</span>${starName(t.team, V.mine_names.includes(t.team))}</div><div class="bar"><div class="fill" style="width:${Math.max(2, Math.round(t.p * 100))}%"></div><div class="pct">${P(t.p)}</div></div></div>`); });
-    if (B.out.length) { h += 60; parts.push(`<div class="note">Out: ${B.out.map(o => esc(o.team) + (o.lostR ? ` (lost R${o.lostR})` : "")).join(", ")}</div>`); }
+    if (B.out.length) { h += 90; parts.push(`<div class="note tall">Out: ${B.out.map(o => esc(o.team) + (o.lostR ? ` (lost R${o.lostR})` : "")).join(", ")}</div>`); }
   }
   h += 60; parts.push(`<div class="foot">${esc(V.stamp)} · dashboard season simulator · ★ Jose's teams</div>`);
   h += PAD * 2;
@@ -104,7 +104,7 @@ function renderHtml(V) {
   .cut{height:34px;display:flex;align-items:center;gap:12px;color:var(--t3);font-size:17px;font-weight:800;letter-spacing:.1em} .cut:before,.cut:after{content:"";flex:1;border-top:3px dashed #d03b3b}
   .game{height:118px;padding-top:14px;border-bottom:1px solid var(--s2)} .teams{display:flex;justify-content:space-between;font-size:26px;font-weight:700} .t{display:flex;align-items:center;gap:12px;white-space:nowrap} .t b{color:var(--t1);font-size:30px} .t.l b{margin-left:4px} .t.r b{margin-right:4px}
   .split{display:flex;height:14px;margin:10px 0 8px;gap:2px} .la{background:var(--blue);border-radius:4px 0 0 4px} .lb{background:var(--blue2);border-radius:0 4px 4px 0} .stake{font-size:20px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .note{height:40px;display:flex;align-items:center;font-size:21px;color:var(--t3)}
+  .note{height:40px;display:flex;align-items:center;font-size:21px;color:var(--t3)} .note.tall{height:90px;line-height:1.3}
   .card{height:170px;display:grid;grid-template-columns:150px 150px 1fr;align-items:center;gap:20px;border-bottom:1px solid var(--s2)} .big .n{font-size:52px;font-weight:800;line-height:1} .big .l{font-size:19px;color:var(--t3);margin-top:4px;letter-spacing:.08em}
   .txt .name{font-size:30px} .need{font-size:22px;color:var(--t2);margin-top:6px} .root{font-size:21px;color:var(--t3);margin-top:6px;line-height:1.2;max-height:52px;overflow:hidden}
   .sd{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--s3);font-size:19px;font-weight:800;margin:0 10px;color:var(--t2)} .t.l .sd{margin-left:0} .t.r .sd{margin-right:0}
