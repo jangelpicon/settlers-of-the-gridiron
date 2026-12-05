@@ -21,7 +21,8 @@ const fs = require("fs"), path = require("path"), { JSDOM } = require("jsdom");
 const dir = path.join(__dirname, "..");
 const J = f => JSON.parse(fs.readFileSync(path.join(dir, "data", f), "utf8"));
 const opt = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? (process.argv[i + 1] != null && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : true) : d; };
-const N = parseInt(opt("--n", "40000"), 10), FAKE = opt("--fake-week", null), WANT_JSON = !!opt("--json", false);
+const N = parseInt(opt("--n", "40000"), 10), FAKE = opt("--fake-week", null), WANT_JSON = !!opt("--json", false), HTML = opt("--html", null);
+const V = { mode: null, rows: [], games: [], mine: [], sitting: [], bracket: null };   // view model for the graphic (--html), filled alongside the text
 const MINE = ["ur done", "SACK OF WHEAT"];               // Jose's teams (jose-manages-two-fantasy-teams)
 const html = fs.readFileSync(path.join(dir, "season.html"), "utf8");
 const season = J("season.json"), rosters = J("rosters.json"), exclusions = J("exclusions.json"), trades = J("trades.json");
@@ -38,6 +39,79 @@ const pct = p => p == null ? "–" : p >= 0.9995 ? "100%" : p > 0 && p < 0.0005 
 const pts = x => Math.round(x).toLocaleString("en-US");
 const rec = (w, g) => { const ties = Math.round((w % 1) * 2); const W = Math.floor(w), L = g - W - ties; return ties ? `${W}-${L}-${ties}` : `${W}-${L}`; };
 const star = t => MINE.includes(t) ? "★ " : "";
+
+// ======================= the graphic (Jose 2026-12-05: "make a visual instead") =======================
+// Fixed row heights so the headless-Chrome screenshot can be sized exactly: the total is written into a <!-- height:N --> comment.
+// Dark surface, status colors carry an icon + label (never color alone), one sequential hue for the odds bars, text in text tokens.
+const esc = x => String(x).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function renderHtml(V) {
+  const W = 1080, PAD = 40;
+  const STATE = { clinched: ["✓", "CLINCHED", "#0ca30c"], in: ["●", "IN TODAY", "#3987e5"], bubble: ["◐", "BUBBLE", "#fab219"], out: ["✕", "OUT", "#d03b3b"] };
+  const P = p => p == null ? "–" : p >= 0.9995 ? "100%" : p > 0 && p < 0.0005 ? "<1%" : p >= 0.095 ? Math.round(p * 100) + "%" : (Math.round(p * 1000) / 10) + "%";
+  const starName = (t, mine) => (mine ? '<span class="star">★</span> ' : "") + esc(t);
+  let h = 0; const parts = [];
+  const sec = (title, extra) => { h += 74; parts.push(`<div class="sec"><span>${esc(title)}</span>${extra ? `<small>${esc(extra)}</small>` : ""}</div>`); };
+  h += 168; parts.push(`<div class="hdr"><div class="kicker">${esc(V.league)} · ${V.mode === "season" ? "PLAYOFF PICTURE" : "PLAYOFFS"}</div><div class="h1">${esc(V.title)}</div><div class="sub">${esc(V.sub)}</div></div>`);
+  if (V.mode === "season") {
+    sec("Standings", "playoff odds bar · title odds · status");
+    const P0 = V.rows.filter(r => r.state !== "bubble" && r.state !== "out").length || 6;
+    V.rows.forEach((r, k) => {
+      const [ic, lab, col] = STATE[r.state];
+      h += 92; parts.push(`<div class="row${r.mine ? " mine" : ""}"><div class="seed">${r.seed}</div><div class="who"><div class="name">${starName(r.team, r.mine)}</div><div class="meta">${esc(r.rec)} · ${Math.round(r.pf).toLocaleString("en-US")} pts${r.note ? " · " + esc(r.note) : ""}</div></div>
+        <div class="bar"><div class="fill" style="width:${Math.max(2, Math.round(r.poff * 100))}%"></div><div class="pct">${P(r.poff)}</div></div>
+        <div class="title">${r.state === "out" ? "–" : P(r.title)}<small>title</small></div>
+        <div class="chip" style="--c:${col}"><span>${ic}</span>${lab}</div></div>`);
+      if (k === 5 && V.rows.length > 6) { h += 34; parts.push(`<div class="cut"><span>CUT LINE · ${P0} make it</span></div>`); }
+    });
+    if (V.games.length) {
+      sec("This week", "win odds from the lineup projections · playoff odds if win / if loss");
+      V.games.forEach(g => {
+        const wa = Math.round(g.pA * 100);
+        h += 118; parts.push(`<div class="game"><div class="teams"><div class="t l">${starName(g.a, V.mine_names.includes(g.a))}<b>${wa}%</b></div><div class="t r"><b>${100 - wa}%</b>${starName(g.b, V.mine_names.includes(g.b))}</div></div>
+          <div class="split"><div class="la" style="width:${wa}%"></div><div class="lb" style="width:${100 - wa}%"></div></div>
+          <div class="stake">${g.projA != null ? `proj ${g.projA.toFixed(0)}–${g.projB.toFixed(0)} · ` : ""}${g.stakes.length ? g.stakes.map(esc).join(" · ") : "no playoff odds move"}</div></div>`);
+      });
+      if (V.sitting.length) { h += 40; parts.push(`<div class="note">Sitting out: ${V.sitting.map(esc).join(", ")}</div>`); }
+    }
+    if (V.mine.length) {
+      sec("Jose's teams", "what they need · who to root for");
+      V.mine.forEach(m => {
+        h += 170; parts.push(`<div class="card"><div class="big"><div class="n">${P(m.poff)}</div><div class="l">playoffs</div></div><div class="big"><div class="n">${P(m.title)}</div><div class="l">title</div></div>
+          <div class="txt"><div class="name"><span class="star">★</span> ${esc(m.team)}</div><div class="need">${esc(m.need)}${m.winOut != null && m.poff < 0.995 ? ` · win out → in ${P(m.winOut)}` : ""}</div><div class="root">${m.roots.length ? "Root for: " + m.roots.map(esc).join(" · ") : m.poff >= 0.995 || m.poff === 0 ? "" : "No other game this week moves its odds"}</div></div></div>`);
+      });
+    }
+  } else {
+    const B = V.bracket;
+    sec("This round");
+    B.games.forEach(g => { const wa = Math.round(g.pA * 100); h += 118; parts.push(`<div class="game"><div class="teams"><div class="t l"><span class="sd">${g.sa}</span>${starName(g.a, V.mine_names.includes(g.a))}<b>${wa}%</b></div><div class="t r"><b>${100 - wa}%</b>${starName(g.b, V.mine_names.includes(g.b))}<span class="sd">${g.sb}</span></div></div><div class="split"><div class="la" style="width:${wa}%"></div><div class="lb" style="width:${100 - wa}%"></div></div><div class="stake">${g.projA != null ? `proj ${g.projA.toFixed(0)}–${g.projB.toFixed(0)}` : "season model"}</div></div>`); });
+    if (B.resting.length) { h += 40; parts.push(`<div class="note">Bye this round: ${B.resting.map(r => `(${r.seed}) ${esc(r.team)}`).join(", ")}</div>`); }
+    sec("Title odds");
+    B.title.forEach(t => { h += 64; parts.push(`<div class="trow"><div class="name"><span class="sd">${t.seed}</span>${starName(t.team, V.mine_names.includes(t.team))}</div><div class="bar"><div class="fill" style="width:${Math.max(2, Math.round(t.p * 100))}%"></div><div class="pct">${P(t.p)}</div></div></div>`); });
+    if (B.out.length) { h += 60; parts.push(`<div class="note">Out: ${B.out.map(o => esc(o.team) + (o.lostR ? ` (lost R${o.lostR})` : "")).join(", ")}</div>`); }
+  }
+  h += 60; parts.push(`<div class="foot">${esc(V.stamp)} · dashboard season simulator · ★ Jose's teams</div>`);
+  h += PAD * 2;
+  return `<!doctype html><!-- height:${h} --><html><head><meta charset="utf-8"><meta name="viewport" content="width=${W}"><style>
+  :root{color-scheme:dark;--s1:#1a1a19;--s2:#242422;--s3:#2f2f2c;--t1:#ffffff;--t2:#c3c2b7;--t3:#8f8e85;--blue:#3987e5;--blue2:#1c5cab;--star:#fab219}
+  *{box-sizing:border-box;margin:0;padding:0} body{width:${W}px;background:var(--s1);color:var(--t1);font:28px/1.25 -apple-system,"SF Pro Text",Helvetica,Arial,sans-serif;padding:${PAD}px}
+  .hdr{height:168px;padding-top:6px} .kicker{font-size:22px;letter-spacing:.12em;color:var(--t3);font-weight:700} .h1{font-size:60px;font-weight:800;line-height:1.1;margin-top:8px} .sub{font-size:24px;color:var(--t2);margin-top:10px}
+  .sec{height:74px;display:flex;align-items:flex-end;gap:16px;padding-bottom:14px;border-bottom:2px solid var(--s3);margin-bottom:0} .sec span{font-size:30px;font-weight:800;letter-spacing:.02em} .sec small{font-size:21px;color:var(--t3);padding-bottom:4px}
+  .row{height:92px;display:grid;grid-template-columns:52px 1fr 240px 100px 200px;align-items:center;gap:16px;border-bottom:1px solid var(--s2)} .row>*{min-width:0} .row.mine{background:linear-gradient(90deg,#26261f,transparent 70%)}
+  .seed{font-size:34px;font-weight:800;color:var(--t2);text-align:center} .name{font-size:29px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .meta{font-size:21px;color:var(--t3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .star{color:var(--star)} .bar{position:relative;height:30px;background:var(--s3);border-radius:4px;overflow:hidden} .fill{height:100%;background:var(--blue);border-radius:4px} .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:700;text-shadow:0 0 6px rgba(0,0,0,.8)}
+  .title{font-size:28px;font-weight:700;text-align:right;line-height:1} .title small{display:block;font-size:17px;color:var(--t3);font-weight:500;margin-top:4px}
+  .chip{justify-self:end;white-space:nowrap;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:20px;font-size:17px;font-weight:800;letter-spacing:.04em;color:var(--c);border:2px solid var(--c)} .chip span{font-size:17px}
+  .cut{height:34px;display:flex;align-items:center;gap:12px;color:var(--t3);font-size:17px;font-weight:800;letter-spacing:.1em} .cut:before,.cut:after{content:"";flex:1;border-top:3px dashed #d03b3b}
+  .game{height:118px;padding-top:14px;border-bottom:1px solid var(--s2)} .teams{display:flex;justify-content:space-between;font-size:26px;font-weight:700} .t{display:flex;align-items:center;gap:12px;white-space:nowrap} .t b{color:var(--t1);font-size:30px} .t.l b{margin-left:4px} .t.r b{margin-right:4px}
+  .split{display:flex;height:14px;margin:10px 0 8px;gap:2px} .la{background:var(--blue);border-radius:4px 0 0 4px} .lb{background:var(--blue2);border-radius:0 4px 4px 0} .stake{font-size:20px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note{height:40px;display:flex;align-items:center;font-size:21px;color:var(--t3)}
+  .card{height:170px;display:grid;grid-template-columns:150px 150px 1fr;align-items:center;gap:20px;border-bottom:1px solid var(--s2)} .big .n{font-size:52px;font-weight:800;line-height:1} .big .l{font-size:19px;color:var(--t3);margin-top:4px;letter-spacing:.08em}
+  .txt .name{font-size:30px} .need{font-size:22px;color:var(--t2);margin-top:6px} .root{font-size:21px;color:var(--t3);margin-top:6px;line-height:1.2;max-height:52px;overflow:hidden}
+  .sd{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--s3);font-size:19px;font-weight:800;margin:0 10px;color:var(--t2)} .t.l .sd{margin-left:0} .t.r .sd{margin-right:0}
+  .trow{height:64px;display:grid;grid-template-columns:1fr 420px;align-items:center;gap:16px;border-bottom:1px solid var(--s2)} .trow .name{font-size:27px}
+  .foot{height:60px;display:flex;align-items:flex-end;font-size:19px;color:var(--t3)}
+  </style></head><body>${parts.join("\n")}</body></html>`;
+}
 
 (async () => {
   const dom = new JSDOM(html, { runScripts: "dangerously", url: "http://localhost/", beforeParse(w) { w.__seasonNoAutoLoad = true; } });
@@ -142,6 +216,7 @@ const star = t => MINE.includes(t) ? "★ " : "";
     const sim = mc(spec, normals(20261205), true), ex = exact(spec);
     const order = T.simSeedOrder(TN, spec.w0, spec.g0, spec.pf0);
     const weeksLeft = reg - cw + 1;
+    V.mode = "season"; V.title = `Week ${cw} of ${reg}`; V.sub = `${P0} of ${TN} make it · top ${byes} get a first-round bye · seeds by record, then total points`;
     lines.push(`🏈 Playoff picture · Week ${cw} of ${reg} · ${P0} of ${TN} make it · top ${byes} get a first-round bye`);
     lines.push(`Seeds: record, then total points. ${weeksLeft} week${weeksLeft === 1 ? "" : "s"} left incl. this one. Odds: dashboard simulator, ${(N / 1000).toFixed(0)}k runs.`);
     lines.push("");
@@ -151,6 +226,8 @@ const star = t => MINE.includes(t) ? "★ " : "";
       const bits = [rec(spec.w0[i], spec.g0[i]), `${pts(spec.pf0[i])} pts`, `in ${pct(sim.poff[i])}`];
       if (!(e && e.eliminated)) { if (byes && sim.bye[i] >= 0.005) bits.push(`bye ${pct(sim.bye[i])}`); bits.push(`title ${pct(sim.champ[i])}`); }
       lines.push(`${k + 1}. ${star(t)}${t} · ${bits.join(" · ")} · ${status(i, k)}`);
+      V.rows.push({ seed: k + 1, team: t, mine: MINE.includes(t), rec: rec(spec.w0[i], spec.g0[i]), pf: spec.pf0[i], poff: sim.poff[i], bye: sim.bye[i], title: sim.champ[i],
+        state: e && e.clinched ? "clinched" : e && e.eliminated ? "out" : k < P0 ? "in" : "bubble", note: status(i, k).replace(/^[^·]*·\s*/, "").replace(/^(✅ clinched|❌ eliminated|🟢 in today|🟡 bubble)$/, "") });
       out.teams[t] = { seedNow: k + 1, wins: spec.w0[i], games: spec.g0[i], pf: spec.pf0[i], left, playoff: sim.poff[i], bye: sim.bye[i], title: sim.champ[i], seedOdds: sim.seed[i].slice(1), winOut: sim.winOut[i], ...(e || {}) };
     });
     // this week's games with the playoff odds riding on them
@@ -164,21 +241,24 @@ const star = t => MINE.includes(t) ? "★ " : "";
         const stake = (i, isHome) => { const e = ex && ex[i]; if (e && (e.clinched || e.eliminated)) return null; const w1 = isHome ? c.poffIfHome[i] : c.poffIfAway[i], l1 = isHome ? c.poffIfAway[i] : c.poffIfHome[i]; if (w1 == null || l1 == null || Math.abs(w1 - l1) < 0.01) return null; return `${teams[i]} in ${pct(w1)} W / ${pct(l1)} L`; };
         const s = [stake(a, true), stake(b, false)].filter(Boolean);
         lines.push(`• ${star(teams[a])}${teams[a]} ${pct(pA)} – ${star(teams[b])}${teams[b]} ${pct(1 - pA)}${ma != null && mb != null ? ` (proj ${ma.toFixed(0)}–${mb.toFixed(0)})` : ""}${s.length ? ". Stakes: " + s.join(" · ") : ". No playoff odds move."}`);
+        V.games.push({ a: teams[a], b: teams[b], pA, projA: ma, projB: mb, stakes: s });
       });
       const sitting = teams.filter((t, i) => !thisWeek.some(x => x.g[0] === i || x.g[1] === i));
       if (sitting.length) lines.push(`• sitting out: ${sitting.join(", ")}`);
+      V.sitting = sitting;
     }
     // Jose's teams: what they need + who to root for
     MINE.filter(t => ix[t] != null).forEach(t => {
       const i = ix[t], e = ex && ex[i], left = spec.games.filter(g => g[0] === i || g[1] === i).length;
       lines.push(""); 
-      if (e && e.clinched) { lines.push(`★ ${t}: clinched. Seed odds: ${sim.seed[i].slice(1, P0 + 1).map((p, k) => p >= 0.005 ? `#${k + 1} ${pct(p)}` : null).filter(Boolean).join(", ")}. Bye ${pct(sim.bye[i])}.`); return; }
-      if (e && e.eliminated) { lines.push(`★ ${t}: eliminated from the playoffs.`); return; }
+      if (e && e.clinched) { lines.push(`★ ${t}: clinched. Seed odds: ${sim.seed[i].slice(1, P0 + 1).map((p, k) => p >= 0.005 ? `#${k + 1} ${pct(p)}` : null).filter(Boolean).join(", ")}. Bye ${pct(sim.bye[i])}.`); V.mine.push({ team: t, poff: 1, title: sim.champ[i], need: "Clinched · bye " + pct(sim.bye[i]), roots: [] }); return; }
+      if (e && e.eliminated) { lines.push(`★ ${t}: eliminated from the playoffs.`); V.mine.push({ team: t, poff: 0, title: 0, need: "Eliminated", roots: [] }); return; }
       const need = e ? (e.clinchWins != null ? `clinches with ${e.clinchWins} more win${e.clinchWins === 1 ? "" : "s"} (${left} left)` : `cannot clinch alone — needs ${e.needWins} of ${left} and help`) : "";
       lines.push(`★ ${t}: in ${pct(sim.poff[i])} · win out → in ${pct(sim.winOut[i])} · ${need}`);
       const roots = thisWeek.filter(x => x.g[0] !== i && x.g[1] !== i).map(({ g, gi }) => { const c = sim.cond[gi]; const d = c.poffIfHome[i] - c.poffIfAway[i]; return { d, who: d >= 0 ? teams[g[0]] : teams[g[1]], over: d >= 0 ? teams[g[1]] : teams[g[0]] }; }).filter(r => Math.abs(r.d) >= 0.01).sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
       if (roots.length) lines.push(`  root for: ${roots.map(r => `${r.who} over ${r.over} (+${Math.round(Math.abs(r.d) * 100)} pp)`).join(" · ")}`);
       else if (thisWeek.length) lines.push("  no other game this week moves its odds by a point");
+      V.mine.push({ team: t, poff: sim.poff[i], title: sim.champ[i], winOut: sim.winOut[i], need, roots: roots.map(r => `${r.who} over ${r.over} (+${Math.round(Math.abs(r.d) * 100)} pp)`) });
     });
   } else {
     // ======================= playoff mode: bracket from the final standings + ESPN's playoff results =======================
@@ -229,6 +309,11 @@ const star = t => MINE.includes(t) ? "★ " : "";
     const sim = mc(specPO, normals(20261205), false);
     const wk = poWeeks[roundNow] != null ? poWeeks[roundNow] : reg + 1 + roundNow;
     const rname = roundNow === rounds - 1 ? "Championship" : roundNow === rounds - 2 ? "Semifinals" : `Round ${roundNow + 1}`;
+    V.mode = "playoff"; V.title = `${rname} · Week ${wk}`; V.sub = `${alive.length} teams left · title odds from ${(N / 1000).toFixed(0)}k simulated brackets`;
+    V.bracket = { games: games.map(([a, b]) => { const ma = projFor(teams[a]), mb = projFor(teams[b]); const pA = ma != null && mb != null ? phi((ma - mb) / Math.sqrt(sigma[a] ** 2 + sigma[b] ** 2)) : phi((mu[a] - mu[b]) / Math.sqrt(sigma[a] ** 2 + sigma[b] ** 2 + muSd[a] ** 2 + muSd[b] ** 2)); return { a: teams[a], b: teams[b], sa: seedOf[a], sb: seedOf[b], pA, projA: ma, projB: mb }; }),
+      resting: alive.filter(i => !games.some(g => g[0] === i || g[1] === i)).map(i => ({ team: teams[i], seed: seedOf[i] })),
+      title: alive.slice().sort((p, q) => sim.champ[q] - sim.champ[p]).map(i => ({ team: teams[i], seed: seedOf[i], p: sim.champ[i] })),
+      out: teams.map((t, i) => i).filter(i => !alive.includes(i)).map(i => ({ team: teams[i], seed: seedOf[i] || null, lostR: outAt[i] != null ? outAt[i] + 1 : null })) };
     lines.push(`🏆 Playoffs · ${rname} (W${wk}) · ${alive.length} teams left`);
     lines.push(`Title odds: the dashboard's season simulator, ${N.toLocaleString("en-US")} runs${cwp && cwp.week === cw ? ", this round from the lineup projections" : ""}.`);
     lines.push("");
@@ -247,4 +332,5 @@ const star = t => MINE.includes(t) ? "★ " : "";
   }
   console.log(lines.join("\n"));
   if (WANT_JSON) console.log("\n" + JSON.stringify(out, null, 1));
+  if (HTML) { V.stamp = new Date().toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " CT"; V.league = settings.name || "league"; V.mine_names = MINE; fs.writeFileSync(HTML, renderHtml(V)); }
 })().catch(e => { console.error(e && e.stack || e); process.exitCode = 1; });
