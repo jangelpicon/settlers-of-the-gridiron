@@ -408,7 +408,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(/🩹/.test(wt) && outs.every(p => new RegExp("🩹 " + p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " out").test(wt)), t + ": Waivers tab names every out player as a spot (" + outs.map(p => p.name).join(", ") + ")");
       const mv = T.irMoves(tm);
       if (mv.length) assert(new RegExp("move " + mv[0].name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ".*to your IR slot").test(wt) && T.openSpots(tm) >= 1 && /open roster spot/.test(wt), t + ": the IR move is step 0 and the claim sheet treats the spot as open (" + mv[0].name + ")");
-      T.outSpots(tm).filter(p => outs.includes(p)).forEach(p => assert(new RegExp(p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " out.*(➕ Add|Nothing on the wire would start)").test(wt), t + ": " + p.name + " is shown as a rental spot with the honest cost, or 'nothing on the wire'")); });
+      // Three honest outcomes for an OUT starter's spot: a rental row (➕ Add), an empty slot nobody on the wire fills ("nothing on
+      // the wire would start"), or the bench already covers him and no rental clears the +3 cover bar (Jose 2026-11-03 rule, applied
+      // to OUT starters 2026-11-12). The oracle only knew the first two and soft-failed on Parker Washington 2026-12-05.
+      T.outSpots(tm).filter(p => outs.includes(p)).forEach(p => assert(new RegExp(p.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " out.*(➕ Add|nothing on the wire would start|your bench covers his slot — nothing on the wire beats the cover)", "i").test(wt), t + ": " + p.name + " is shown as a rental spot with the honest cost, 'nothing on the wire', or 'bench covers his slot'")); });
     // questionable starters (Hall, 2026-11-01): the box names each one, says what happens if he sits, and who would start in his place
     let shakyChecked = 0;
     teamsToCheck.forEach(t => { T.setTeamParam("team=" + encodeURIComponent(t)); const sh = T.shakyStarters(); const wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
