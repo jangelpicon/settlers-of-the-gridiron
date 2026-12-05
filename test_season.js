@@ -2123,6 +2123,50 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
   }
 
+  // ======================= Playoffs tab (Jose 2026-12-05: the NFL.com playoff picture, one source for the tab + the Discord post) =======================
+  console.log("== Playoffs tab ==");
+  {
+    T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
+    must(!!d.querySelector("nav button[data-tab='playoffs']") && !!d.getElementById("tab-playoffs"), "nav has a Playoffs button and its tab container");
+    const V = T.playoffPicture();
+    must(!!V && ["season", "playoff", "over"].includes(V.mode), "playoffPicture() builds from the real league data (mode " + (V && V.mode) + ")");
+    if (V && V.mode === "season") {
+      const L = T.leagueSim(), spec = L.spec, base = L.base;
+      assert(V.rows.length === spec.teams.length && V.rows.every((r, k) => r.seed === k + 1), "every team has a seed, 1.." + spec.teams.length);
+      assert(V.rows.filter(r => r.state === "clinched" || r.state === "in").length === V.P0 && V.rows.filter(r => r.state === "hunt" || r.state === "out").length === spec.teams.length - V.P0, "exactly " + V.P0 + " teams are clinched/in today, the rest are in the hunt or eliminated");
+      assert(V.today.byes.length === V.byes && V.today.games.length === (V.P0 - V.byes) / 2 && V.today.games.every(g => g.hs < g.as), "if the playoffs started today: " + V.byes + " byes, " + (V.P0 - V.byes) / 2 + " games, the higher seed hosts");
+      // clinch letters are exact math; the simulator must agree with them (a clinched team never misses in 10k runs, an eliminated one never makes it)
+      assert(V.rows.filter(r => /[xz*]/.test(r.letters)).every(r => r.poff >= 0.999) && V.rows.filter(r => r.letters === "e").every(r => r.poff <= 0.001), "clinch letters agree with the simulator (x/z/* → in ≥99.9%, e → in ≤0.1%)");
+      assert(V.rows.every(r => r.letters !== "*" || r.state === "clinched") && V.rows.every(r => r.letters !== "z" || r.state === "clinched") && V.rows.every(r => r.letters !== "e" || r.state === "out"), "letters map to states: */z/x are clinched, e is eliminated");
+      assert(V.rows.every(r => r.state !== "out" || (r.bye <= 0.001 && r.title <= 0.001)), "an eliminated team has no bye or title odds");
+      // the stakes on each game are conditional odds from the same runs: P(win)·in|win + P(loss)·in|loss = headline odds
+      const okMix = (spec.condGames || []).every((gi, q) => { const c = base.cond[q]; return spec.teams.every((t, i) => c.poffIfHome[i] == null || c.poffIfAway[i] == null || Math.abs(c.pHome * c.poffIfHome[i] + (1 - c.pHome) * c.poffIfAway[i] - base.playoff[i]) < 0.006); });
+      assert(okMix, "this week's conditional playoff odds mix back to the headline odds for every team (" + (spec.condGames || []).length + " games)");
+      assert(V.rows.every(r => r.state !== "in" || r.need === "" || /^clinches with \d+ more win|^needs \d+ of \d+ \+ help|^needs help$/.test(r.need)), "every 'in today' row carries a clinch-with-N or needs-N line");
+      // clinching scenarios: never offered to a team that already holds the goal, and the ELIMINATED scenario never to a clinched team
+      const clinched = new Set(V.rows.filter(r => r.state === "clinched").map(r => r.team)), gone = new Set(V.rows.filter(r => r.state === "out").map(r => r.team));
+      assert(V.scenarios.every(sc => !gone.has(sc.team) && sc.items.every(it => it.opts.length >= 1 && it.opts.every(o => o.length > 0)) && sc.items.every(it => !(it.goal === "a playoff berth" && clinched.has(sc.team)) && !(it.bad && clinched.has(sc.team)))), "clinching scenarios only for live goals (" + V.scenarios.length + " teams listed)");
+      // the tab shows every section the NFL page has
+      const txt = d.getElementById("tab-playoffs").textContent.replace(/\s+/g, " ");
+      assert(/If the playoffs started today/.test(txt) && /Standings/.test(txt) && /clinched playoff berth/.test(txt) && /first-round bye/.test(txt), "Playoffs tab renders the bracket-today, standings and the x/z/*/e legend");
+      assert(V.rows.every(r => new RegExp(r.team.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(txt)), "every team appears on the Playoffs tab");
+      if (V.games.length) assert(/This week \(W\d+\)/.test(txt), "this week's games section is on the tab");
+      if (V.scenarios.length) assert(/Clinching scenarios/.test(txt), "clinching scenarios section is on the tab");
+    }
+    // exact math on a hand-built spec: 4 teams, 2 make it, one game left — Alpha (2-0) is clinched, Delta (0-2) is out, Beta/Gamma (1-1) play each other for the last spot
+    {
+      const sp = { teams: ["Alpha", "Beta", "Gamma", "Delta"], w0: [2, 1, 1, 0], g0: [2, 2, 2, 2], pf0: [0, 0, 0, 0], games: [[1, 2, 3]], playoffTeams: 2, byes: 0, condGames: [0] };
+      const ex = T.playoffExact(sp);
+      assert(ex.per[0].clinched && !ex.per[0].eliminated && ex.per[3].eliminated && !ex.per[1].clinched && !ex.per[2].clinched && !ex.per[1].eliminated && !ex.per[2].eliminated, "exact: Alpha clinched, Delta eliminated, Beta/Gamma alive");
+      assert(ex.per[1].clinchWins === 1 && ex.per[2].clinchWins === 1 && ex.per[1].needWins === 1, "exact: Beta and Gamma each clinch with 1 more win and need 1 of 1");
+      const scB = T.clinchScenarios(sp, ex, 1, "berth", false), scG = T.clinchScenarios(sp, ex, 2, "berth", false), elB = T.clinchScenarios(sp, ex, 1, "berth", true);
+      assert(scB.length === 1 && scB[0].conds.length === 1 && scB[0].conds[0].home === true && scG.length === 1 && scG[0].conds[0].home === false && elB.length === 1 && elB[0].conds[0].home === false, "scenarios: Beta clinches with a win, Gamma with a win (away), Beta is eliminated with a loss");
+      // a tie at the cut line is not a clinch: 3 teams, 1 spot, Alpha 2-0 vs Beta 2-0 with no games left → nobody clinched, nobody out
+      const tie = T.playoffExact({ teams: ["Alpha", "Beta", "Gamma"], w0: [2, 2, 0], g0: [2, 2, 2], pf0: [0, 0, 0], games: [], playoffTeams: 1, byes: 0, condGames: [] });
+      assert(!tie.per[0].clinched && !tie.per[1].clinched && tie.per[2].eliminated, "exact: a tie at the cut line is neither a clinch nor an elimination (tiebreak unknown)");
+    }
+  }
+
   // ======================= DEPLOY-BLOCKING smoke: every team view renders every tab =======================
   console.log("== Smoke (deploy-blocking) ==");
   {
