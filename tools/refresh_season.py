@@ -7,6 +7,8 @@ Usage: python3 tools/refresh_season.py
 """
 import json, re, sys, datetime, zoneinfo, urllib.request, unicodedata
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from net_retry import fetch  # noqa: E402
 HERE = Path(__file__).resolve().parent.parent
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128 Safari/537.36"}
 FP = "https://www.fantasypros.com/nfl/rankings/{}.php"
@@ -15,8 +17,8 @@ CODES = {"Injured Reserve": "IR", "Out": "O", "Doubtful": "D", "Questionable": "
 FRESH_DAYS = 10
 
 def get(url, headers=UA):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=45) as r:
-        return r.read().decode("utf-8", "ignore")
+    # retries resets/timeouts/5xx — the 2026-12-05 2 AM run died on one FantasyPros reset (tools/net_retry.py)
+    return fetch(urllib.request.Request(url, headers=headers), timeout=45).decode("utf-8", "ignore")
 
 def norm(name):
     n = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
