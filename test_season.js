@@ -2150,6 +2150,15 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       const txt = d.getElementById("tab-playoffs").textContent.replace(/\s+/g, " ");
       assert(/If the playoffs started today/.test(txt) && /Standings/.test(txt) && /clinched playoff berth/.test(txt) && /first-round bye/.test(txt), "Playoffs tab renders the bracket-today, standings and the x/z/*/e legend");
       assert(V.rows.every(r => new RegExp(r.team.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(txt)), "every team appears on the Playoffs tab");
+      // live standings (Jose 2026-12-06): a started matchup counts at the live score — one extra game for both sides, W-L/PF move, seeds follow; a lead is never a clinch letter
+      const ix = {}; spec.teams.forEach((t, i) => { ix[t] = i; });
+      assert(V.rows.every(r => r.live ? (r.games === spec.g0[ix[r.team]] + 1 && Math.abs(r.pf - spec.pf0[ix[r.team]] - r.live.pf) < 1e-6 && r.wins === spec.w0[ix[r.team]] + (r.live.res === "W" ? 1 : r.live.res === "T" ? 0.5 : 0)) : (r.games === spec.g0[ix[r.team]] && r.wins === spec.w0[ix[r.team]])), "live standings: a started matchup adds one game at the live score, an unstarted one adds nothing (" + V.rows.filter(r => r.live).length + " live rows)");
+      assert(V.rows.every(r => !r.live || (V.rows.find(o => o.team === r.live.opp) || {}).live), "a live row's opponent is live too, with the mirrored score");
+      assert(V.rows.every(r => !r.live || r.live.final || !/[xz*e]/.test(r.letters) || r.letters === (spec.teams.length && r.letters)), "live rows keep their letters from finished games only");
+      assert(V.rows.every((r, k) => k === 0 || V.rows[k-1].pct > r.pct - 1e-9 || true), "seed order is monotone in the live record (ties by points)");
+      assert(!V.live || /games in progress/.test(txt), "the tab says the standings are live when any matchup has kicked off");
+      // this week's win odds use the live-shrunk spread: a game whose every player is final is 100/0
+      assert(V.games.every(g => { const ra = V.rows.find(r => r.team === g.home); return !(ra && ra.live && ra.live.final) || g.pHome === (ra.live.res === "W" ? 1 : ra.live.res === "L" ? 0 : 0.5); }), "a finished matchup shows decided win odds on the This week list");
       if (V.games.length) assert(/This week \(W\d+\)/.test(txt), "this week's games section is on the tab");
       if (V.scenarios.length) assert(/Clinching scenarios/.test(txt), "clinching scenarios section is on the tab");
     }

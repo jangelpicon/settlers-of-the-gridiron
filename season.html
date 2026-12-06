@@ -1250,7 +1250,7 @@
     // Playoffs tab (2026-12-05): first-round-bye odds, playoff odds conditional on each of this week's results (spec.condGames =
     // game indices), and "win out" odds — all from the SAME draws as the headline numbers, so the stakes add up to the headline.
     // spec.gameMean[g] (this week's lineup projections) replaces the sampled team rate for that game when present.
-    const byesN = spec.byes||0, cg = spec.condGames||[], gm = spec.gameMean||null;
+    const byesN = spec.byes||0, cg = spec.condGames||[], gm = spec.gameMean||null, gs = spec.gameSd||null;
     const byeC = new Float64Array(T), cond = cg.map(()=>({ hw:0, aw:0, poffH:new Float64Array(T), poffA:new Float64Array(T) }));
     const winOut = new Float64Array(T), winOutN = new Float64Array(T), gw = new Int8Array(T), gres = new Int8Array(G);
     for (let s=0;s<N;s++){
@@ -1260,7 +1260,8 @@
       for (let g=0;g<G;g++){
         const a = spec.games[g][0], b = spec.games[g][1];
         const ma = gm && gm[g] ? gm[g][0] : theta[a], mb = gm && gm[g] ? gm[g][1] : theta[b];
-        const sa = ma + spec.sigma[a]*Z[o+T+2*g], sb = mb + spec.sigma[b]*Z[o+T+2*g+1];
+        const da = gs && gs[g] ? gs[g][0] : spec.sigma[a], db = gs && gs[g] ? gs[g][1] : spec.sigma[b]; // live-shrunk spread this week
+        const sa = ma + da*Z[o+T+2*g], sb = mb + db*Z[o+T+2*g+1];
         pf[a] += sa; pf[b] += sb; gp[a]++; gp[b]++;
         if (sa>sb){ wins[a]++; gw[b] = 0; gres[g] = 1; } else if (sb>sa){ wins[b]++; gw[a] = 0; gres[g] = 0; } else { wins[a] += .5; wins[b] += .5; gw[a] = gw[b] = 0; gres[g] = 0; }
         if (tr && g===tr.game) myWon = (tr.team===a) ? sa>sb : sb>sa;
@@ -1354,16 +1355,31 @@
     const spec = L.spec, teams = spec.teams, T = teams.length, P0 = Math.min(spec.playoffTeams, T), byes = spec.byes||0, reg = SETTINGS.regularSeasonWeeks, cw = HIST.currentWeek;
     const poW = [].concat(...(SETTINGS.playoffScoringPeriods||[])).filter(x=>typeof x==="number"); const lastWeek = poW.length ? Math.max(...poW) : reg + spec.rounds;
     const out = { week: cw, reg, P0, byes, teams: T, mode: cw<=reg ? "season" : cw<=lastWeek ? "playoff" : "over", me: R.me, league: SETTINGS.name||"" };
-    const base = L.base, order = simSeedOrder(T, spec.w0, spec.g0, spec.pf0);
+    const base = L.base;
     const ex = out.mode==="season" ? playoffExact(spec) : null;
     const paOf = {}; teams.forEach(t=>{ const ts = teamSeason(t); paOf[t] = ts ? ts.pa : 0; });
+    // Live standings (Jose 2026-12-06 'this should use live stats'): a matchup that has kicked off counts at the Scoreboard's live score
+    // (points so far + rest of the projection) — W-L, PF/PA, streak and the seeds move with Sunday, like ESPN's live standings.
+    // Clinch letters, scenarios and the odds stay exact over completed games; a lead is not a clinch until the game is final.
+    const wL = spec.w0.slice(), gL = spec.g0.slice(), pfL = spec.pf0.slice(), paL = teams.map(t=>paOf[t]), liveOf = {};
+    if (out.mode==="season" && P && spec.gameMean) (spec.condGames||[]).forEach(gi=>{ const [a,b] = spec.games[gi], gm = spec.gameMean[gi]; if (!gm) return;
+      let LA, LB; try { LA = sbLineup(teams[a], "mu"); LB = sbLineup(teams[b], "mu"); } catch(e){ return; }
+      const started = LA.slots.concat(LB.slots).some(x=>played(x.p)); if (!started) return;
+      const fin = LA.slots.concat(LB.slots).every(x=>!x.p || liveState(x.p)==="final");
+      gL[a]++; gL[b]++; pfL[a] += gm[0]; pfL[b] += gm[1]; paL[a] += gm[1]; paL[b] += gm[0];
+      const res = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; if (res==="H") wL[a]++; else if (res==="A") wL[b]++; else { wL[a] += .5; wL[b] += .5; }
+      liveOf[a] = { opp: teams[b], pf: gm[0], pa: gm[1], res: res==="T" ? "T" : res==="H" ? "W" : "L", final: fin };
+      liveOf[b] = { opp: teams[a], pf: gm[1], pa: gm[0], res: res==="T" ? "T" : res==="A" ? "W" : "L", final: fin }; });
+    out.live = Object.keys(liveOf).length > 0;
+    const order = simSeedOrder(T, wL, gL, pfL);
+    const liveStreak = (s, lv) => { if (!lv) return s; const m = /^([WLT])(\d+)$/.exec(s||""); if (lv.res==="T") return "T1"; return m && m[1]===lv.res ? lv.res+(Number(m[2])+1) : lv.res+"1"; };
     const remaining = i => HIST.schedule.filter(r=>r.w>cw && r.w<=reg && (r.home===teams[i] || r.away===teams[i])).sort((a,b)=>a.w-b.w).map(r=>({ w: r.w, opp: r.home===teams[i] ? r.away : r.home }));
     out.rows = order.map((i,k)=>{ const e = ex && ex.per[i]; const t = teams[i];
       const letters = e ? (e.one ? "*" : e.bye ? "z" : e.clinched ? "x" : e.eliminated ? "e" : "") : "";
       const state = e ? (e.clinched ? "clinched" : e.eliminated ? "out" : k<P0 ? "in" : "hunt") : (k<P0 ? "in" : "hunt");
       const need = e ? (e.clinched ? "" : e.eliminated ? "" : e.clinchWins!=null ? (e.clinchWins===0 ? "" : "clinches with "+e.clinchWins+" more win"+(e.clinchWins===1?"":"s")) : (e.needWins!=null && e.left ? "needs "+e.needWins+" of "+e.left+" + help" : "needs help")) : "";
-      return { seed: k+1, team: t, me: t===R.me, letters, state, need, wins: spec.w0[i], games: spec.g0[i], rec: recOf(spec.w0[i], spec.g0[i]), pct: spec.g0[i] ? spec.w0[i]/spec.g0[i] : 0,
-        pf: spec.pf0[i], pa: paOf[t], streak: streakOf(t), left: remaining(i), poff: base.playoff[i], bye: base.bye ? base.bye[i] : null, title: base.champ[i], winOut: base.winOut ? base.winOut[i] : null,
+      return { seed: k+1, team: t, me: t===R.me, letters, state, need, wins: wL[i], games: gL[i], rec: recOf(wL[i], gL[i]), pct: gL[i] ? wL[i]/gL[i] : 0,
+        pf: pfL[i], pa: paL[i], streak: liveStreak(streakOf(t), liveOf[i]), live: liveOf[i] || null, left: remaining(i), poff: base.playoff[i], bye: base.bye ? base.bye[i] : null, title: base.champ[i], winOut: base.winOut ? base.winOut[i] : null,
         clinchWins: e ? e.clinchWins : null, needWins: e ? e.needWins : null }; });
     // if the playoffs started today: higher seed hosts, byes for the top seeds (NFL: 1 seed; here (1<<rounds) − P0 of them)
     const seeds = order.slice(0, P0), bo = simBracketOrder(spec.rounds).map(sd=> sd<=P0 ? seeds[sd-1] : null);
@@ -1371,7 +1387,8 @@
     for (let k=0;k<bo.length;k+=2){ const a = bo[k], b = bo[k+1]; if (a!=null && b!=null){ const sa = seeds.indexOf(a)+1, sb = seeds.indexOf(b)+1; const hi = sa<sb ? a : b, lo = sa<sb ? b : a; out.today.games.push({ home: teams[hi], hs: Math.min(sa,sb), away: teams[lo], as: Math.max(sa,sb) }); } }
     // this week's games with the playoff odds riding on each result
     out.games = (spec.condGames||[]).map((gi,q)=>{ const [a,b] = spec.games[gi], c = base.cond ? base.cond[q] : null;
-      const gm = spec.gameMean && spec.gameMean[gi]; const pA = gm ? phi((gm[0]-gm[1])/Math.sqrt(spec.sigma[a]**2+spec.sigma[b]**2)) : c ? c.pHome : null;
+      const gm = spec.gameMean && spec.gameMean[gi], gsd = spec.gameSd && spec.gameSd[gi]; const sdg = gsd ? Math.sqrt(gsd[0]**2+gsd[1]**2) : Math.sqrt(spec.sigma[a]**2+spec.sigma[b]**2);
+      const pA = gm ? (sdg>0 ? phi((gm[0]-gm[1])/sdg) : gm[0]>gm[1] ? 1 : gm[0]<gm[1] ? 0 : .5) : c ? c.pHome : null;
       const stake = (i, isHome)=>{ const e = ex && ex.per[i]; if (!c || (e && (e.clinched || e.eliminated))) return null; const w1 = isHome ? c.poffIfHome[i] : c.poffIfAway[i], l1 = isHome ? c.poffIfAway[i] : c.poffIfHome[i]; if (w1==null || l1==null || Math.abs(w1-l1)<0.01) return null; return { team: teams[i], ifWin: w1, ifLoss: l1 }; };
       return { home: teams[a], away: teams[b], pHome: pA, projHome: gm ? gm[0] : null, projAway: gm ? gm[1] : null, stakes: [stake(a,true), stake(b,false)].filter(Boolean) }; });
     out.sitting = teams.filter((t,i)=>!(spec.condGames||[]).some(gi=>spec.games[gi][0]===i||spec.games[gi][1]===i) && HIST.schedule.some(r=>r.w===cw && r.home===t && r.away==null));
@@ -1434,7 +1451,7 @@
       h += "<div class='panel'><h2>Playoff picture · Week "+V.week+" of "+V.reg+"</h2><div class='muted'>"+V.P0+" of "+V.teams+" make it · top "+V.byes+" get a first-round bye · seeds by record, then total points · "+weeksLeft+" week"+(weeksLeft===1?"":"s")+" left including this one. Odds: championship simulator ("+SIM_N.toLocaleString()+" runs). Clinch and elimination are exact over every remaining result; a tie at the cut line counts against a clinch.</div>";
       h += "<div class='legend' style='margin-top:6px'><dl style='grid-template-columns:auto 1fr auto 1fr'><dt>x</dt><dd>clinched playoff berth</dd><dt>z</dt><dd>clinched first-round bye</dd><dt>*</dt><dd>clinched #1 seed</dd><dt>e</dt><dd>eliminated</dd></dl></div></div>";
       // if the playoffs started today
-      h += "<div class='panel'><h2>If the playoffs started today</h2><div class='bracket'>";
+      h += "<div class='panel'><h2>If the playoffs started today</h2>"+(V.live ? "<div class='muted' style='margin-bottom:6px'>Seeds count this week's games in progress at their live score.</div>" : "")+"<div class='bracket'>";
       V.today.byes.forEach(b=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+b.seed+"</span>"+nm(b.team)+"</b><span class='muted'>first-round bye</span></div></div>"; });
       V.today.games.forEach(g=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+g.as+"</span>"+nm(g.away)+"</b><span class='muted'>at</span></div><div class='t'><b><span class='sd'>"+g.hs+"</span>"+nm(g.home)+"</b><span class='muted'>hosts</span></div></div>"; });
       h += "</div></div>";
@@ -1442,12 +1459,12 @@
       const sect = (title, rows, cls) => { if (!rows.length) return "";
         let s = "<h3 style='margin:10px 0 4px;font-size:.9rem'><span class='pstate "+cls+"'>"+title+"</span></h3><div class='tbl'><div class='gp'><div class='hrow'><span>#</span><span>Team</span><span class='num'>W-L</span><span class='num' title='win percentage'>PCT</span><span class='num' title='points for (sat weeks excluded)'>PF</span><span class='num' title='points against'>PA</span><span class='num' title='net points'>NET</span><span title='streak'>STRK</span><span title='remaining regular-season schedule'>Left</span><span title='playoff odds'>In</span><span class='num' title='first-round bye odds'>Bye</span><span class='num' title='title odds'>Title</span></div>";
         rows.forEach(r=>{ const net = r.pf - r.pa;
-          s += "<div class='row grid"+(r.me?" me":"")+(r.seed===V.P0 && cls!=="e" ? " cut" : "")+"'><span class='pseed'>"+r.seed+"</span><b class='c'>"+(r.letters ? "<span class='clinch"+(r.letters==="e"?" e":"")+"'>"+r.letters+"</span>" : "")+nm(r.team)+(r.need ? "<div class='muted' style='font-size:.7rem;font-weight:500'>"+esc(r.need)+"</div>" : "")+"</b>"
+          s += "<div class='row grid"+(r.me?" me":"")+(r.seed===V.P0 && cls!=="e" ? " cut" : "")+"'><span class='pseed'>"+r.seed+"</span><b class='c'>"+(r.letters ? "<span class='clinch"+(r.letters==="e"?" e":"")+"'>"+r.letters+"</span>" : "")+nm(r.team)+(r.live ? "<div class='muted' style='font-size:.7rem;font-weight:500'><span class='"+(r.live.final ? "pts-final" : "live")+"'>"+(r.live.final ? "W"+V.week+" final" : "● W"+V.week+" live")+"</span> "+(r.live.res==="W" ? (r.live.final ? "won" : "leading") : r.live.res==="L" ? (r.live.final ? "lost" : "trailing") : "tied")+" "+r.live.pf.toFixed(1)+"–"+r.live.pa.toFixed(1)+" vs "+esc(r.live.opp)+"</div>" : "")+(r.need ? "<div class='muted' style='font-size:.7rem;font-weight:500'>"+esc(r.need)+"</div>" : "")+"</b>"
             +"<span class='c num'>"+r.rec+"</span><span class='c num'>"+(r.pct).toFixed(3).replace(/^0/,"")+"</span><span class='c num'>"+Math.round(r.pf).toLocaleString()+"</span><span class='c num'>"+Math.round(r.pa).toLocaleString()+"</span><span class='c num'>"+(net>=0?"+":"")+Math.round(net)+"</span><span class='c'>"+r.streak+"</span>"
             +"<span class='c' style='white-space:normal'>"+(r.left.length ? r.left.map(x=>"W"+x.w+" "+(x.opp ? esc(x.opp) : "sits")).join(" · ") : "done")+"</span>"
             +"<span class='pbar'><span class='bar'><i style='width:"+Math.round(r.poff*100)+"%'></i></span>"+P(r.poff)+"</span><span class='c num'>"+(r.state==="out" ? "–" : P(r.bye))+"</span><span class='c num'>"+(r.state==="out" ? "–" : P(r.title))+"</span></div>"; });
         return s+"</div></div>"; };
-      h += "<div class='panel'><h2>Standings</h2>"+sect("Clinched", V.rows.filter(r=>r.state==="clinched"), "x")+sect("In today", V.rows.filter(r=>r.state==="in"), "in")+sect("In the hunt", V.rows.filter(r=>r.state==="hunt"), "hunt")+sect("Eliminated", V.rows.filter(r=>r.state==="out"), "e")+"</div>";
+      h += "<div class='panel'><h2>Standings</h2>"+(V.live ? "<div class='muted' style='margin-bottom:4px'>Live: W-L, PF, PA and streak include this week's games in progress (points so far + rest of the projection). x/z/*/e are exact over finished games only.</div>" : "")+sect("Clinched", V.rows.filter(r=>r.state==="clinched"), "x")+sect("In today", V.rows.filter(r=>r.state==="in"), "in")+sect("In the hunt", V.rows.filter(r=>r.state==="hunt"), "hunt")+sect("Eliminated", V.rows.filter(r=>r.state==="out"), "e")+"</div>";
       // this week
       if (V.games.length){ h += "<div class='panel'><h2>This week (W"+V.week+")</h2><div class='muted'>Win odds from the lineup projections · playoff odds with a win / with a loss</div>";
         V.games.forEach(g=>{ const pa = g.pHome==null ? "–" : Math.round(g.pHome*100)+"%", pb = g.pHome==null ? "–" : Math.round((1-g.pHome)*100)+"%";
@@ -1539,7 +1556,11 @@
     // This week's games score from the lineup projections (what the Scoreboard tab shows) instead of the season rate, when
     // projections exist — the playoff odds riding on Sunday then match the win odds the page prints for Sunday.
     if (P){ const cwp = {}; let ok = true; try { teams.forEach(t=>{ cwp[t] = sbTot(sbLineup(t, "mu")); }); } catch(e){ ok = false; }
-      if (ok) spec.gameMean = games.map(g=> g[2]===HIST.currentWeek && cwp[teams[g[0]]]>0 && cwp[teams[g[1]]]>0 ? [cwp[teams[g[0]]], cwp[teams[g[1]]]] : null); }
+      if (ok) spec.gameMean = games.map(g=> g[2]===HIST.currentWeek && cwp[teams[g[0]]]>0 && cwp[teams[g[1]]]>0 ? [cwp[teams[g[0]]], cwp[teams[g[1]]]] : null);
+      // Live stats (Jose 2026-12-06 'this should use live stats'): the spread on this week's game shrinks with the clock the same way the
+      // Scoreboard's win odds do (effSd → 0 once every player is final), so a game that is over is a decided result in every run.
+      let okS = true; const cws = {}; try { teams.forEach(t=>{ cws[t] = Math.sqrt(sbVar(sbLineup(t, "mu"))); }); } catch(e){ okS = false; }
+      if (ok && okS) spec.gameSd = games.map((g,i)=> spec.gameMean[i] ? [cws[teams[g[0]]], cws[teams[g[1]]]] : null); }
     const Z = simNormals(SIM_SEED, SIM_N*simWidth(spec));
     const base = simRun(spec, Z, SIM_N, null);
     const byTeam = {};
