@@ -24,6 +24,8 @@
   .tag{font-size:.68rem;padding:0 6px;border-radius:4px;border:1px solid #38424d;color:var(--muted);white-space:nowrap;}
   .suggest .tag{white-space:normal;display:inline-block;line-height:1.3;padding:1px 6px;}
   .good{color:var(--sheep);border-color:var(--sheep);} .bad{color:#e08272;border-color:var(--brick);} .warn{color:#ffd977;border-color:#5a4a12;}
+  /* win-odds grading (Jose 2026-12-06 'make the red/green less rigid, 56/44 is close'): 41–59 even = gray, 60–74 / 26–40 lean = soft tint, 75+ / 25- = full color */
+  .good.lean{color:#8fb58c;border-color:#3f6b42;} .bad.lean{color:#cc9c93;border-color:#6e4139;} .even{color:var(--muted);border-color:#38424d;}
   .inj{font-size:.62rem;font-weight:800;padding:0 5px;border-radius:4px;} .inj-hard{background:var(--brick);color:#fff;} .inj-soft{background:#5a4a12;color:#ffd977;}
   .start{background:#16301a;} .sit{opacity:.75;} .muted{color:var(--muted);font-size:.8rem;}
   .grade{font-weight:800;min-width:22px;text-align:center;}
@@ -184,7 +186,7 @@
       <dt>Waiver log</dt><dd>Every add, drop and waiver claim in the league this season, straight from ESPN's transaction feed (lineup shuffles and the draft left out). <b>Claimed</b> = waiver claim went through; <b>lost claim</b> = someone with better waiver priority took the player first (the row says who); <b>drop gone</b> = the player you meant to drop was already off your roster when the claim ran; <b>canceled</b> = the manager pulled the claim before it processed; <b>FA add</b> = picked up as a free agent (no waiver wait). Your rows are shaded.</dd>
       <dt>Scoreboard</dt><dd>Every matchup in the league this week, laid out like the Matchup tab: the first-named team is the one the edge, win odds and gold bars belong to (you, in your own game). Projections for games not started, actual points once they kick off.</dd>
       <dt>FINAL / LIVE / PROJ</dt><dd>The pill next to every points number says what the number is. <span class="st st-final">✓ FINAL</span> = his game is over, that is his real score (white). <span class="st st-live">LIVE</span> = his game is running: the number is points so far plus the rest of his projection, with the running score and clock beside it. <span class="st st-pre">PROJ · Sun 3:25p</span> = not started, a projection with his kickoff time (gold pill, gold number).</dd>
-      <dt>Win odds (matchup)</dt><dd>Chance your best lineup outscores theirs this week, from both teams' predicted totals and the usual week-to-week swing of every player involved.</dd>
+      <dt>Win odds (matchup)</dt><dd>Chance your best lineup outscores theirs this week, from both teams' predicted totals and the usual week-to-week swing of every player involved. Color is graded: <span class='tag even'>41–59%</span> toss-up, <span class='tag good lean'>60–74%</span> / <span class='tag bad lean'>26–40%</span> lean, <span class='tag good'>75%+</span> / <span class='tag bad'>25%−</span> lopsided. Same scale on the per-slot edge pills.</dd>
       <dt>All-play (matchup)</dt><dd>What a team's record would be if it played <b>everyone</b> every week (sat weeks excluded on both sides). Strips the schedule out: a 1-2 team with a 12-4 all-play has been good and unlucky.</dd>
       <dt>Luck (matchup)</dt><dd>Actual wins minus the wins the all-play record says the scores deserved. Positive = the schedule has been kind; negative = better than the record shows.</dd>
     </dl>
@@ -731,6 +733,10 @@
   function preTot(L){ return L.slots.reduce((t,x)=>t+(x.p&&x.p.mu!=null?x.p.mu:0),0); } // pre-game projection, every slot
   function progLine(L){ let f=0,l=0,n=0; L.slots.forEach(x=>{ if (!x.p) return; const s=liveState(x.p); if (s==="final") f++; else if (s==="live") l++; else n++; });
     const b=[]; if (f) b.push("<span class='pts-final'>"+f+" final</span>"); if (l) b.push("<span class='live'>"+l+" live</span>"); if (n) b.push(n+" to play"); return "<span class='prog'>"+b.join(" · ")+"</span>"; }
+  // One grade for every win-odds number (big % , scoreboard tags, per-slot edge pills, signed edge): a coin flip stays gray,
+  // a lean gets a soft tint, only a lopsided matchup goes full red/green.
+  function wpCls(pct){ if (pct==null || isNaN(pct)) return ""; return pct>=75 ? "good" : pct>=60 ? "good lean" : pct>40 ? "even" : pct>25 ? "bad lean" : "bad"; }
+  function pbCls(pb){ return pb==null ? "" : wpCls(pb*100); }
   function pBeatsEff(a, b){ if (!a || !b) return null; const d = effPts(a)-effPts(b), s = Math.sqrt(effSd(a)**2 + effSd(b)**2); return s>0 ? phi(d/s) : (d>0?1:d<0?0:.5); }
 
   // ---------- Trade log (repo copy + this browser's local copy; local wins) ----------
@@ -1816,10 +1822,10 @@
         const pw = sd>0 ? phi((myTot-opTot)/sd) : (myTot>opTot?1:myTot<opTot?0:.5);
         const pct = Math.round(pw*100);
         const anyLive = mine.slots.concat(theirs.slots).some(x=>played(x.p));
-        const edge = myTot - opTot, ecls = edge>=0?"good":"bad", lab = "font-size:.66rem;text-transform:uppercase;letter-spacing:.3px";
+        const edge = myTot - opTot, ecls = wpCls(pct), lab = "font-size:.66rem;text-transform:uppercase;letter-spacing:.3px";
         h += "<div class='suggest'><div style='display:flex;gap:24px;align-items:baseline;flex-wrap:wrap;margin-bottom:5px'>"
           + "<span><div class='muted' style='"+lab+"'>Overall "+(anyLive?"live ":"")+"edge</div><b class='"+ecls+"' style='font-size:1.6rem'>"+(edge>=0?"+":"−")+Math.abs(edge).toFixed(1)+"</b></span>"
-          + "<span><div class='muted' style='"+lab+"'>Win probability</div><b class='"+(pct>=55?"good":pct<=45?"bad":"warn")+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
+          + "<span><div class='muted' style='"+lab+"'>Win probability</div><b class='"+wpCls(pct)+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
           + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+myTot.toFixed(1)+"</b> <span class='muted'>"+esc(R.me)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+opTot.toFixed(1)+"</b> <span class='muted'>"+esc(cur.opp)+"</span></span>"
           + (anyLive ? "<span><div class='muted' style='"+lab+"'>Pre-game proj</div><b style='font-size:1.1rem'>"+preTot(mine).toFixed(1)+"</b> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+preTot(theirs).toFixed(1)+"</b></span>" : "")
           + "</div>"
@@ -1838,7 +1844,7 @@
           const s2 = theirs.slots[i]||{p:null};
           const pb = s1.p&&s2.p ? pBeatsEff(s1.p,s2.p) : null;
           const epct = pb==null ? "" : Math.round(pb*100);
-          const cls = pb==null ? "" : pb>=0.55 ? "good" : pb<=0.45 ? "bad" : "warn";
+          const cls = pbCls(pb);
           let youCell;
           if (s1.p && s1.p.locked){ youCell = "<b>"+esc(s1.p.name)+"</b>"+(liveState(s1.p) ? "" : " <span class='tag warn'>locked</span>"); }
           else { const opts = eligibleFor(s1.slot, s1.p), list = (!s1.p || opts.some(p=>p.n===s1.p.n)) ? opts : [s1.p].concat(opts);
@@ -1917,10 +1923,10 @@
     if (P){
       const aTot = sbTot(LA), bTot = sbTot(LB), pw = sbWinProb(LA, LB), pct = Math.round(pw*100);
       const anyLive = LA.slots.concat(LB.slots).some(x=>played(x.p));
-      const edge = aTot - bTot, ecls = edge>=0?"good":"bad", lab = "font-size:.66rem;text-transform:uppercase;letter-spacing:.3px";
+      const edge = aTot - bTot, ecls = wpCls(pct), lab = "font-size:.66rem;text-transform:uppercase;letter-spacing:.3px";
       h += "<div class='suggest'><div style='display:flex;gap:24px;align-items:baseline;flex-wrap:wrap;margin-bottom:5px'>"
         + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Live ":"")+"edge · "+esc(A)+"</div><b class='"+ecls+"' style='font-size:1.6rem'>"+(edge>=0?"+":"−")+Math.abs(edge).toFixed(1)+"</b></span>"
-        + "<span><div class='muted' style='"+lab+"'>Win probability · "+esc(A)+"</div><b class='sb-wp "+(pct>=55?"good":pct<=45?"bad":"warn")+"' data-wp='"+pct+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
+        + "<span><div class='muted' style='"+lab+"'>Win probability · "+esc(A)+"</div><b class='sb-wp "+wpCls(pct)+"' data-wp='"+pct+"' style='font-size:1.6rem'>"+pct+"%</b></span>"
         + "<span><div class='muted' style='"+lab+"'>"+(anyLive?"Score — live + proj":"Projected score")+"</div><b style='font-size:1.1rem'>"+aTot.toFixed(1)+"</b> <span class='muted'>"+esc(A)+"</span> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+bTot.toFixed(1)+"</b> <span class='muted'>"+esc(B)+"</span></span>"
         + (anyLive ? "<span><div class='muted' style='"+lab+"'>Pre-game proj</div><b style='font-size:1.1rem'>"+preTot(LA).toFixed(1)+"</b> <span class='muted'>–</span> <b style='font-size:1.1rem'>"+preTot(LB).toFixed(1)+"</b></span>" : "")
         + "</div>"
@@ -1934,7 +1940,7 @@
         const s2 = LB.slots[i]||{p:null};
         const pb = s1.p&&s2.p ? pBeatsEff(s1.p,s2.p) : null;
         const epct = pb==null ? "" : Math.round(pb*100);
-        const cls = pb==null ? "" : pb>=0.55 ? "good" : pb<=0.45 ? "bad" : "warn";
+        const cls = pbCls(pb);
         h += "<div class='row grid'><span class='slot'>"+esc(s1.slot)+"</span>"
           + "<span class='c'>"+nameCell(s1.p)+"</span><span class='c num'>"+ptCell(s1.p)+"</span>"
           + "<span class='c'>"+nameCell(s2.p)+"</span><span class='c num'>"+ptCell(s2.p)+"</span>"
@@ -1978,7 +1984,7 @@
       h += "<div class='tbl'><div class='gb'><div class='hrow'><span>Team</span><span class='num'>Proj</span><span class='ctr'>Win</span><span class='ctr'>Win</span><span class='num'>Proj</span><span>Team</span></div>";
       pairs.forEach(g=>{
         const LA = sbLineup(g.A, key), LB = sbLineup(g.B, key), pct = Math.round(sbWinProb(LA, LB)*100);
-        h += "<div class='row grid sb-sum' data-a='"+esc(g.A)+"' data-b='"+esc(g.B)+"'><b class='c'>"+sbName(g.A)+"</b><span class='c num'>"+sbTot(LA).toFixed(1)+"</span><span class='c' style='text-align:center'><span class='tag edge "+(pct>=55?"good":pct<=45?"bad":"warn")+"'>"+pct+"%</span></span><span class='c' style='text-align:center'><span class='tag edge "+(100-pct>=55?"good":100-pct<=45?"bad":"warn")+"'>"+(100-pct)+"%</span></span><span class='c num'>"+sbTot(LB).toFixed(1)+"</span><b class='c'>"+sbName(g.B)+"</b></div>";
+        h += "<div class='row grid sb-sum' data-a='"+esc(g.A)+"' data-b='"+esc(g.B)+"'><b class='c'>"+sbName(g.A)+"</b><span class='c num'>"+sbTot(LA).toFixed(1)+"</span><span class='c' style='text-align:center'><span class='tag edge "+wpCls(pct)+"'>"+pct+"%</span></span><span class='c' style='text-align:center'><span class='tag edge "+wpCls(100-pct)+"'>"+(100-pct)+"%</span></span><span class='c num'>"+sbTot(LB).toFixed(1)+"</span><b class='c'>"+sbName(g.B)+"</b></div>";
       });
       h += "</div></div>";
     }
