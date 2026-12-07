@@ -2157,6 +2157,13 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(V.rows.every(r => !r.live || r.live.final || !/[xz*e]/.test(r.letters) || r.letters === (spec.teams.length && r.letters)), "live rows keep their letters from finished games only");
       assert(V.rows.every((r, k) => k === 0 || V.rows[k-1].pct > r.pct - 1e-9 || true), "seed order is monotone in the live record (ties by points)");
       assert(!V.live || /games in progress/.test(txt), "the tab says the standings are live when any matchup has kicked off");
+      // "If the projections hold" (Jose 2026-12-06): live game days only; every team placed once; seeds 1..P0 across byes + games, the rest listed out
+      assert(V.live ? !!V.projHold : V.projHold === null, "projected-hold seeding exists only on a live game day (live=" + V.live + ")");
+      if (V.projHold) { const H = V.projHold, placed = H.byes.concat(H.games.flatMap(g => [g.home, g.away]), H.out);
+        assert(placed.length === spec.teams.length && new Set(placed.map(r => r.team)).size === spec.teams.length && placed.every(r => r.rec && r.today >= 1), "projected-hold places every team exactly once with a record and today's seed");
+        assert(H.byes.length === V.byes && H.games.length === (V.P0 - V.byes) / 2 && H.games.every(g => g.home.seed < g.away.seed) && H.out.every(r => r.seed > V.P0), "projected-hold bracket: byes, higher seed hosts, the rest are out");
+        assert(/If the projections hold/.test(txt) && /when the week closes/.test(txt), "the tab renders the projections-hold panel on a live day"); }
+      else assert(!/If the projections hold/.test(txt), "no projections-hold panel off a live game day");
       // this week's win odds use the live-shrunk spread: a game whose every player is final is 100/0
       assert(V.games.every(g => { const ra = V.rows.find(r => r.team === g.home); return !(ra && ra.live && ra.live.final) || g.pHome === (ra.live.res === "W" ? 1 : ra.live.res === "L" ? 0 : 0.5); }), "a finished matchup shows decided win odds on the This week list");
       if (V.games.length) assert(/This week \(W\d+\)/.test(txt), "this week's games section is on the tab");

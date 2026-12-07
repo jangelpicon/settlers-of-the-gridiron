@@ -1385,6 +1385,16 @@
     const seeds = order.slice(0, P0), bo = simBracketOrder(spec.rounds).map(sd=> sd<=P0 ? seeds[sd-1] : null);
     out.today = { byes: seeds.slice(0, byes).map((i,k)=>({ seed: k+1, team: teams[i] })), games: [] };
     for (let k=0;k<bo.length;k+=2){ const a = bo[k], b = bo[k+1]; if (a!=null && b!=null){ const sa = seeds.indexOf(a)+1, sb = seeds.indexOf(b)+1; const hi = sa<sb ? a : b, lo = sa<sb ? b : a; out.today.games.push({ home: teams[hi], hs: Math.min(sa,sb), away: teams[lo], as: Math.max(sa,sb) }); } }
+    // If the projections hold (Jose 2026-12-06, live game days only): every game this week — started or not — ends at its projected
+    // final, and these are the playoff positions when the week closes. Same bracket shape as "started today", with today's seed beside any mover.
+    out.projHold = null;
+    if (out.live && spec.gameMean){ const wP = spec.w0.slice(), gP = spec.g0.slice(), pfP = spec.pf0.slice(); let all = true;
+      (spec.condGames||[]).forEach(gi=>{ const [a,b] = spec.games[gi], gm = spec.gameMean[gi]; if (!gm){ all = false; return; }
+        gP[a]++; gP[b]++; pfP[a] += gm[0]; pfP[b] += gm[1]; if (gm[0]>gm[1]) wP[a]++; else if (gm[1]>gm[0]) wP[b]++; else { wP[a] += .5; wP[b] += .5; } });
+      if (all){ const oP = simSeedOrder(T, wP, gP, pfP), sP = oP.slice(0, P0), boP = simBracketOrder(spec.rounds).map(sd=> sd<=P0 ? sP[sd-1] : null), todaySeed = i => order.indexOf(i)+1;
+        const row = (i,k)=>({ seed: k+1, team: teams[i], rec: recOf(wP[i], gP[i]), today: todaySeed(i) });
+        out.projHold = { byes: sP.slice(0, byes).map(row), games: [], out: oP.slice(P0).map((i,k)=>row(i, P0+k)), unstarted: (spec.condGames||[]).filter(gi=>!liveOf[spec.games[gi][0]]).map(gi=>({ home: teams[spec.games[gi][0]], away: teams[spec.games[gi][1]] })) };
+        for (let k=0;k<boP.length;k+=2){ const a = boP[k], b = boP[k+1]; if (a!=null && b!=null){ const sa = sP.indexOf(a), sb = sP.indexOf(b); const hi = sa<sb ? a : b, lo = sa<sb ? b : a; out.projHold.games.push({ home: row(hi, Math.min(sa,sb)), away: row(lo, Math.max(sa,sb)) }); } } } }
     // this week's games with the playoff odds riding on each result
     out.games = (spec.condGames||[]).map((gi,q)=>{ const [a,b] = spec.games[gi], c = base.cond ? base.cond[q] : null;
       const gm = spec.gameMean && spec.gameMean[gi], gsd = spec.gameSd && spec.gameSd[gi]; const sdg = gsd ? Math.sqrt(gsd[0]**2+gsd[1]**2) : Math.sqrt(spec.sigma[a]**2+spec.sigma[b]**2);
@@ -1455,6 +1465,11 @@
       V.today.byes.forEach(b=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+b.seed+"</span>"+nm(b.team)+"</b><span class='muted'>first-round bye</span></div></div>"; });
       V.today.games.forEach(g=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+g.as+"</span>"+nm(g.away)+"</b><span class='muted'>at</span></div><div class='t'><b><span class='sd'>"+g.hs+"</span>"+nm(g.home)+"</b><span class='muted'>hosts</span></div></div>"; });
       h += "</div></div>";
+      if (V.projHold){ const H = V.projHold, mv = r => r.today!==r.seed ? " <span class='muted' style='font-size:.72rem'>(today "+r.today+")</span>" : "";
+        h += "<div class='panel'><h2>If the projections hold</h2><div class='muted' style='margin-bottom:6px'>Every W"+V.week+" game at its projected final, started or not"+(H.unstarted.length ? " · still to play: "+H.unstarted.map(g=>esc(g.home)+"–"+esc(g.away)).join(", ") : "")+". Playoff positions when the week closes.</div><div class='bracket'>";
+        H.byes.forEach(b=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+b.seed+"</span>"+nm(b.team)+mv(b)+"</b><span class='muted'>"+b.rec+" · first-round bye</span></div></div>"; });
+        H.games.forEach(g=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+g.away.seed+"</span>"+nm(g.away.team)+mv(g.away)+"</b><span class='muted'>"+g.away.rec+" · at</span></div><div class='t'><b><span class='sd'>"+g.home.seed+"</span>"+nm(g.home.team)+mv(g.home)+"</b><span class='muted'>"+g.home.rec+" · hosts</span></div></div>"; });
+        h += "</div>"+(H.out.length ? "<div class='muted' style='margin-top:6px'>Out: "+H.out.map(r=>r.seed+" "+nm(r.team)+" "+r.rec+(r.today!==r.seed ? " (today "+r.today+")" : "")).join(" · ")+"</div>" : "")+"</div>"; }
       // standings, NFL sections
       const sect = (title, rows, cls) => { if (!rows.length) return "";
         let s = "<h3 style='margin:10px 0 4px;font-size:.9rem'><span class='pstate "+cls+"'>"+title+"</span></h3><div class='tbl'><div class='gp'><div class='hrow'><span>#</span><span>Team</span><span class='num'>W-L</span><span class='num' title='win percentage'>PCT</span><span class='num' title='points for (sat weeks excluded)'>PF</span><span class='num' title='points against'>PA</span><span class='num' title='net points'>NET</span><span title='streak'>STRK</span><span title='remaining regular-season schedule'>Left</span><span title='playoff odds'>In</span><span class='num' title='first-round bye odds'>Bye</span><span class='num' title='title odds'>Title</span></div>";
