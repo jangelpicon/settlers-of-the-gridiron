@@ -2155,6 +2155,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(V.rows.every(r => r.live ? (r.games === spec.g0[ix[r.team]] + 1 && Math.abs(r.pf - spec.pf0[ix[r.team]] - r.live.pf) < 1e-6 && r.wins === spec.w0[ix[r.team]] + (r.live.res === "W" ? 1 : r.live.res === "T" ? 0.5 : 0)) : (r.games === spec.g0[ix[r.team]] && r.wins === spec.w0[ix[r.team]])), "live standings: a started matchup adds one game at the live score, an unstarted one adds nothing (" + V.rows.filter(r => r.live).length + " live rows)");
       assert(V.rows.every(r => !r.live || (V.rows.find(o => o.team === r.live.opp) || {}).live), "a live row's opponent is live too, with the mirrored score");
       assert(V.rows.every(r => !r.live || r.live.final || !/[xz*e]/.test(r.letters) || r.letters === (spec.teams.length && r.letters)), "live rows keep their letters from finished games only");
+      // a matchup that is FINAL this week is a finished game for the clinch math (Jose 2026-12-07): its result is no longer a coin flip, so
+      // clinch-with-N never counts the team's own finished game and the rest-of-schedule count matches the weeks left after this one
+      assert(V.rows.every(r => !(r.live && r.live.final) || ((r.clinchWins == null || r.clinchWins <= r.left.length) && (r.needWins == null || r.needWins <= r.left.length))), "a final matchup is out of the clinch enumeration: clinch-with-N ≤ games left after this week (" + V.rows.filter(r => r.live && r.live.final).length + " final rows)");
+      assert(V.rows.every(r => !(r.live && !r.live.final) || r.clinchWins == null || r.clinchWins <= r.left.length + 1), "a matchup still on the clock stays in the enumeration (clinch-with-N ≤ games left + 1)");
       assert(V.rows.every((r, k) => k === 0 || V.rows[k-1].pct > r.pct - 1e-9 || true), "seed order is monotone in the live record (ties by points)");
       assert(!V.live || /games in progress/.test(txt), "the tab says the standings are live when any matchup has kicked off");
       // "If the projections hold" (Jose 2026-12-06): live game days only; every team placed once; seeds 1..P0 across byes + games, the rest listed out
@@ -2180,6 +2184,16 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       // a tie at the cut line is not a clinch: 3 teams, 1 spot, Alpha 2-0 vs Beta 2-0 with no games left → nobody clinched, nobody out
       const tie = T.playoffExact({ teams: ["Alpha", "Beta", "Gamma"], w0: [2, 2, 0], g0: [2, 2, 2], pf0: [0, 0, 0], games: [], playoffTeams: 1, byes: 0, condGames: [] });
       assert(!tie.per[0].clinched && !tie.per[1].clinched && tie.per[2].eliminated, "exact: a tie at the cut line is neither a clinch nor an elimination (tiebreak unknown)");
+      // decided games (Jose 2026-12-07): the Beta–Gamma game is FINAL with Beta winning → Beta clinched, Gamma out, nothing left to enumerate, no scenarios
+      const dec = T.playoffExact(sp, { 0: "H" });
+      assert(dec.per[1].clinched && !dec.per[1].eliminated && dec.per[2].eliminated && dec.per[0].clinched && dec.per[3].eliminated, "exact+decided: a final this-week win is a finished game — Beta clinched, Gamma eliminated");
+      assert(dec.per[1].left === 0 && dec.per[2].left === 0 && dec.nCW === 0 && dec.cw.length === 0, "exact+decided: the finished game leaves the enumeration and the games-left count");
+      assert(T.clinchScenarios(sp, dec, 1, "berth", false).every(x => x.always) && T.clinchScenarios(sp, dec, 2, "berth", true).every(x => x.always), "exact+decided: Beta's berth and Gamma's elimination read as already settled, not as scenarios");
+      // a decided game sitting beside an undecided one: 5 teams, 2 spots; Alpha 2-0 clinched; Beta beat Gamma (final); Delta–Eps still playing (both 1-1)
+      const sp2 = { teams: ["Alpha", "Beta", "Gamma", "Delta", "Eps"], w0: [2, 1, 1, 1, 1], g0: [2, 2, 2, 2, 2], pf0: [0, 0, 0, 0, 0], games: [[1, 2, 3], [3, 4, 3]], playoffTeams: 2, byes: 0, condGames: [0, 1] };
+      const d2 = T.playoffExact(sp2, { 0: "H" }), u2 = T.playoffExact(sp2);
+      assert(d2.cw.length === 1 && d2.cw[0] === 1 && !d2.per[1].clinched && !d2.per[1].eliminated && d2.per[1].clinchWins === null && d2.per[1].needWins === 0 && d2.per[1].left === 0 && d2.per[2].eliminated && d2.per[2].needWins === null, "exact+decided: only the live game is enumerated; Beta 2-1 with 0 left is alive but not clinched (three-way tie at 2 wins possible), Gamma 1-2 is out");
+      assert(u2.cw.length === 2 && u2.per[1].clinchWins === null, "exact without decided: both games enumerate, Beta is not yet guaranteed anything");
     }
   }
 
