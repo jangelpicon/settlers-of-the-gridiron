@@ -1460,11 +1460,12 @@
       const weeksLeft = V.reg - V.week + 1;
       h += "<div class='panel'><h2>Playoff picture · Week "+V.week+" of "+V.reg+"</h2><div class='muted'>"+V.P0+" of "+V.teams+" make it · top "+V.byes+" get a first-round bye · seeds by record, then total points · "+weeksLeft+" week"+(weeksLeft===1?"":"s")+" left including this one. Odds: championship simulator ("+SIM_N.toLocaleString()+" runs). Clinch and elimination are exact over every remaining result; a tie at the cut line counts against a clinch.</div>";
       h += "<div class='legend' style='margin-top:6px'><dl style='grid-template-columns:auto 1fr auto 1fr'><dt>x</dt><dd>clinched playoff berth</dd><dt>z</dt><dd>clinched first-round bye</dd><dt>*</dt><dd>clinched #1 seed</dd><dt>e</dt><dd>eliminated</dd></dl></div></div>";
-      // if the playoffs started today
+      // one bracket: on a live game day it is "if the projections hold" (every game this week at its projected final); otherwise "if the playoffs started today" (Jose 2026-12-06 'this looks repetitive' — never both)
+      if (!V.projHold){
       h += "<div class='panel'><h2>If the playoffs started today</h2>"+(V.live ? "<div class='muted' style='margin-bottom:6px'>Seeds count this week's games in progress at their live score.</div>" : "")+"<div class='bracket'>";
       V.today.byes.forEach(b=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+b.seed+"</span>"+nm(b.team)+"</b><span class='muted'>first-round bye</span></div></div>"; });
       V.today.games.forEach(g=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+g.as+"</span>"+nm(g.away)+"</b><span class='muted'>at</span></div><div class='t'><b><span class='sd'>"+g.hs+"</span>"+nm(g.home)+"</b><span class='muted'>hosts</span></div></div>"; });
-      h += "</div></div>";
+      h += "</div></div>"; }
       if (V.projHold){ const H = V.projHold, mv = r => r.today!==r.seed ? " <span class='muted' style='font-size:.72rem'>(today "+r.today+")</span>" : "";
         h += "<div class='panel'><h2>If the projections hold</h2><div class='muted' style='margin-bottom:6px'>Every W"+V.week+" game at its projected final, started or not"+(H.unstarted.length ? " · still to play: "+H.unstarted.map(g=>esc(g.home)+"–"+esc(g.away)).join(", ") : "")+". Playoff positions when the week closes.</div><div class='bracket'>";
         H.byes.forEach(b=>{ h += "<div class='g'><div class='t'><b><span class='sd'>"+b.seed+"</span>"+nm(b.team)+mv(b)+"</b><span class='muted'>"+b.rec+" · first-round bye</span></div></div>"; });

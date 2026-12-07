@@ -2148,7 +2148,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(V.scenarios.every(sc => !gone.has(sc.team) && sc.items.every(it => it.opts.length >= 1 && it.opts.every(o => o.length > 0)) && sc.items.every(it => !(it.goal === "a playoff berth" && clinched.has(sc.team)) && !(it.bad && clinched.has(sc.team)))), "clinching scenarios only for live goals (" + V.scenarios.length + " teams listed)");
       // the tab shows every section the NFL page has
       const txt = d.getElementById("tab-playoffs").textContent.replace(/\s+/g, " ");
-      assert(/If the playoffs started today/.test(txt) && /Standings/.test(txt) && /clinched playoff berth/.test(txt) && /first-round bye/.test(txt), "Playoffs tab renders the bracket-today, standings and the x/z/*/e legend");
+      assert((V.projHold ? /If the projections hold/.test(txt) && !/If the playoffs started today/.test(txt) : /If the playoffs started today/.test(txt) && !/If the projections hold/.test(txt)) && /Standings/.test(txt) && /clinched playoff berth/.test(txt) && /first-round bye/.test(txt), "Playoffs tab renders ONE bracket (projections-hold on a live day, started-today otherwise), standings and the x/z/*/e legend");
       assert(V.rows.every(r => new RegExp(r.team.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(txt)), "every team appears on the Playoffs tab");
       // live standings (Jose 2026-12-06): a started matchup counts at the live score — one extra game for both sides, W-L/PF move, seeds follow; a lead is never a clinch letter
       const ix = {}; spec.teams.forEach((t, i) => { ix[t] = i; });
@@ -2163,7 +2163,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
         assert(placed.length === spec.teams.length && new Set(placed.map(r => r.team)).size === spec.teams.length && placed.every(r => r.rec && r.today >= 1), "projected-hold places every team exactly once with a record and today's seed");
         assert(H.byes.length === V.byes && H.games.length === (V.P0 - V.byes) / 2 && H.games.every(g => g.home.seed < g.away.seed) && H.out.every(r => r.seed > V.P0), "projected-hold bracket: byes, higher seed hosts, the rest are out");
         assert(/If the projections hold/.test(txt) && /when the week closes/.test(txt), "the tab renders the projections-hold panel on a live day"); }
-      else assert(!/If the projections hold/.test(txt), "no projections-hold panel off a live game day");
+      else assert(!/If the projections hold/.test(txt) && /If the playoffs started today/.test(txt), "off a live game day the bracket is started-today, no projections-hold panel");
       // this week's win odds use the live-shrunk spread: a game whose every player is final is 100/0
       assert(V.games.every(g => { const ra = V.rows.find(r => r.team === g.home); return !(ra && ra.live && ra.live.final) || g.pHome === (ra.live.res === "W" ? 1 : ra.live.res === "L" ? 0 : 0.5); }), "a finished matchup shows decided win odds on the This week list");
       if (V.games.length) assert(/This week \(W\d+\)/.test(txt), "this week's games section is on the tab");
