@@ -17,6 +17,7 @@ import datetime as dt
 import json
 import os
 import re
+import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -78,6 +79,31 @@ def fmt(ts):
     return t.strftime("%a %b %-d %-I:%M %p CT") if t else (ts or "unknown time")
 
 
+# Jose 2026-12-08: "if we ever get a yellow, proactively fix it". The fix is an isolated Sheldon agent turn (cron job
+# fantasy-yellow-autofix, kept DISABLED so it never fires on its own); this LLM-free watchdog force-runs it only on a yellow,
+# so green days cost no model tokens. `openclaw cron run` returns as soon as the run is queued.
+AUTOFIX_JOB = os.environ.get("DEPLOY_ALERT_AUTOFIX_JOB", "1da7e937-3f17-4d8c-8a0f-9d27114ff001")
+OPENCLAW = "/opt/homebrew/bin/openclaw"
+ERR_LOG = os.path.join(os.path.dirname(STATE), "deploy_alert.err")
+
+
+def kick_autofix():
+    if os.environ.get("DEPLOY_ALERT_NO_AUTOFIX"):
+        return False
+    env = dict(os.environ, PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin")
+    try:
+        r = subprocess.run([OPENCLAW, "cron", "run", AUTOFIX_JOB], capture_output=True, text=True, timeout=60, env=env)
+        ok = r.returncode == 0 and ("enqueued" in (r.stdout or "") or "runId" in (r.stdout or ""))
+        if not ok:
+            with open(ERR_LOG, "a") as f:
+                f.write(f"{dt.datetime.now().astimezone().isoformat(timespec='seconds')} cron run rc={r.returncode}\n{r.stdout}\n{r.stderr}\n")
+        return ok
+    except Exception as e:  # never let the auto-fix hook kill the alert itself
+        with open(ERR_LOG, "a") as f:
+            f.write(f"{dt.datetime.now().astimezone().isoformat(timespec='seconds')} cron run exception {e!r}\n")
+        return False
+
+
 def main():
     now = parse_ts(os.environ.get("DEPLOY_ALERT_NOW")) or dt.datetime.now().astimezone()
     run = load(STATUS, None)
@@ -118,7 +144,9 @@ def main():
         if soft and state.get("soft_alert") != "soft:" + started:
             state["soft_alert"] = "soft:" + started
             fails = failing_checks()
-            msg = [f"🟡 Fantasy dashboard updated (data {run.get('stamp') or fmt(started)} is live), but {soft} test check{'s' if soft != 1 else ''} failed softly — these are checks over live data, not a page outage. Sheldon to triage."]
+            kicked = kick_autofix()
+            msg = [f"🟡 Fantasy dashboard updated (data {run.get('stamp') or fmt(started)} is live), but {soft} test check{'s' if soft != 1 else ''} failed softly — these are checks over live data, not a page outage. "
+                   + ("Sheldon's auto-fix is running now; a 🟢 follow-up lands here when the checks are green." if kicked else "Auto-fix could not be started (see logs/deploy_alert.err); Sheldon to triage by hand.")]
             if fails:
                 msg += ["• " + f_ for f_ in fails]
             out.append("\n".join(msg))
