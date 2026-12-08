@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-08",
- "source": "ESPN league 882823976 sync 2026-12-08 02:00 CST",
+ "source": "ESPN league 882823976 sync 2026-12-08 15:13 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -17,8 +17,7 @@
     "pos": "TE",
     "team": "LV",
     "irOk": true,
-    "ir": true,
-    "slot": "IR"
+    "slot": "TE"
    },
    {
     "name": "DeVonta Smith",
@@ -67,14 +66,14 @@
     "pos": "RB",
     "team": "LAR",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "RB"
    },
    {
     "name": "Javonte Williams",
     "pos": "RB",
     "team": "DAL",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Chris Rodriguez Jr.",
@@ -98,18 +97,11 @@
     "slot": "QB"
    },
    {
-    "name": "Mike Gesicki",
-    "pos": "TE",
-    "team": "CIN",
-    "irOk": true,
-    "slot": "TE"
-   },
-   {
     "name": "Khalil Shakir",
     "pos": "WR",
     "team": "BUF",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    }
   ],
   "SACK OF WHEAT": [
@@ -275,7 +267,7 @@
     "pos": "RB",
     "team": "GB",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Minnesota Vikings",
@@ -289,7 +281,7 @@
     "pos": "RB",
     "team": "TEN",
     "irOk": true,
-    "slot": "RB"
+    "slot": "FLEX"
    },
    {
     "name": "Emeka Egbuka",
@@ -310,7 +302,7 @@
     "pos": "RB",
     "team": "IND",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Jacory Croskey-Merritt",
@@ -540,7 +532,7 @@
     "pos": "WR",
     "team": "DAL",
     "irOk": true,
-    "slot": "WR"
+    "slot": "BN"
    },
    {
     "name": "Joe Burrow",
@@ -596,7 +588,7 @@
     "pos": "WR",
     "team": "CLE",
     "irOk": true,
-    "slot": "BN"
+    "slot": "WR"
    },
    {
     "name": "Xavier Worthy",
@@ -692,13 +684,6 @@
     "slot": "RB"
    },
    {
-    "name": "Philadelphia Eagles",
-    "pos": "DST",
-    "team": "PHI",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "AJ Barner",
     "pos": "TE",
     "team": "SEA",
@@ -726,7 +711,7 @@
     "pos": "WR",
     "team": "ATL",
     "irOk": true,
-    "slot": "WR"
+    "slot": "FLEX"
    },
    {
     "name": "Trey McBride",
@@ -776,7 +761,7 @@
     "pos": "WR",
     "team": "BUF",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "WR"
    },
    {
     "name": "Jaylen Warren",
@@ -848,7 +833,7 @@
     "pos": "WR",
     "team": "BAL",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Lamar Jackson",
@@ -877,7 +862,7 @@
     "pos": "QB",
     "team": "WAS",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    },
    {
     "name": "T.J. Hockenson",
@@ -891,7 +876,7 @@
     "pos": "QB",
     "team": "HOU",
     "irOk": true,
-    "slot": "BN"
+    "slot": "QB"
    },
    {
     "name": "Dominic Zvada",
@@ -926,7 +911,7 @@
     "pos": "RB",
     "team": "ARI",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    }
   ]
  }
