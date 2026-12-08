@@ -2274,7 +2274,13 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       // the all-free-agents table is that week's list: adds first, then that week's projection high to low (Jose 2026-12-08)
       const all = T.lastAll(), ord = { add:0, marginal:1, split:1, rental:2, pass:3, none:4 }, v = x => x.fa[key] != null ? x.fa[key] : -1;
       assert(all.length > 20 && all.every((x, i) => i === 0 || ord[all[i-1].verdict.key] < ord[x.verdict.key] || (ord[all[i-1].verdict.key] === ord[x.verdict.key] && v(all[i-1]) >= v(x))), t + ": all-free-agents table sorted adds first, then W" + ow + " projection high to low (" + all.slice(0, 4).map(x => x.fa.name + " " + v(x)).join(", ") + ")");
-      assert(new RegExp("All free agents \\(W" + ow + ", your last game\\)").test(wt), t + ": the table is labelled as that week's list"); });
+      assert(new RegExp("All free agents \\(W" + ow + ", your last game\\)").test(wt), t + ": the table is labelled as that week's list");
+      // the PROJ a row prints is the W15 number the table is sorted on (the screenshot showed W14 numbers 8.6/9.0/8.6/9.3 under a W15 sort)
+      const rowsAll = [...d.querySelectorAll("#tab-waivers .wsub[data-sub='all'] .row.grid")].map(r => r.textContent.replace(/\s+/g, " "));
+      const projOf = r => { const m = new RegExp("Proj:? ?(\\d+\\.\\d) W" + ow).exec(r) || /(\d+\.\d) W\d+/.exec(r); return m ? +m[1] : null; };
+      const shown = rowsAll.slice(0, all.length).map(projOf);
+      assert(shown.length === all.length && shown.every((x, i) => (x == null && all[i].fa[key] == null) || Math.abs(x - all[i].fa[key]) < 0.051), t + ": every row prints its W" + ow + " projection in the PROJ cell (" + shown.slice(0, 4).join("/") + " vs " + all.slice(0, 4).map(x => x.fa[key]).join("/") + ")");
+      assert(!/proj this week/.test(wt.slice(wt.indexOf("All free agents (W"))), t + ": no 'proj this week' wording on a one-game team's table"); });
     console.log("  one-game teams this snapshot: " + oneTeams);
     T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me));
     T.inject(season, rosters, exclusions, tradeLog, unlockedProjections); }

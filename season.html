@@ -1737,15 +1737,22 @@
     const range = (!P || p.mu==null || liveState(p)) ? num("") : num(p.floor.toFixed(0)+"–"+p.ceil.toFixed(0));
     const roleTag = p.roleDoubt ? "<span class='tag warn' title='Role in doubt: FantasyPros still ranks him "+esc(p.roleDoubt.fp)+", but ESPN&#39;s live season projection puts him at "+esc(p.roleDoubt.espn)+" ("+p.roleDoubt.gap+" spots worse). Lost or shrinking role, or an injury the consensus hasn&#39;t priced. Until the two agree he is valued here at ROS #"+p.roleDoubt.rosEff+", not #"+p.ros+".'>role? "+esc(p.roleDoubt.espn)+"</span>" : "";
     const status = roleTag+lensTag(p)+(p.onBye ? "<span class='tag bad'>BYE</span>" : "")+(p.noTeam ? "<span class='tag bad' title='Released by his NFL team; the live feed lists him as FA. Unusable until he signs somewhere.'>NO TEAM</span>" : "")+(P && p.locked && !liveState(p) ? "<span class='tag warn'>locked</span>" : "")+injBadge(p)+(extra||"");
+    // One game left (SACK OF WHEAT W15, Jose 2026-12-08 "this tab needs to be sorted by this week's score"): a free-agent row shows
+    // that week's projection and opponent — the week the team actually plays — instead of this week's. Lineup/Matchup rows are untouched.
+    let projCell = proj, oppCell = "<span class='c'>"+esc(p.opp||"")+"</span>", wkCell = num(p.wkRank!=null ? "#"+p.wkRank : "<span class='bad' title='no weekly rank'>–</span>");
+    if (slot==="FA" && P){ const ow = oneGameWeek(R.me), ok = ow!=null ? oneGameKey(ow) : null;
+      if (ok){ const v = p[ok]; projCell = num(v!=null ? "<span class='proj'>"+v.toFixed(1)+"</span> <span class='muted' style='font-size:.68rem'>W"+ow+"</span>" : "<span class='bad' title='no W"+ow+" projection (bye or out)'>–</span>");
+        const tm = teamCode(p.liveTeam||p.team), o = ((MU && MU.outlook && MU.outlook[tm]) || []).find(x=>x.w===ow);
+        oppCell = "<span class='c'>"+(o ? (o.bye ? "bye" : (o.home ? "vs. " : "at ")+esc(o.opp)) : "")+"</span>"; wkCell = num("<span class='muted' title='week rank is for this week; this team plays W"+ow+"'>–</span>"); } }
     const cells = {
       "Slot": "<span class='slot'>"+esc(slot||"")+"</span>",
       "Pos": posTag(p.pos),
       "Player": "<b class='c'>"+esc(p.name)+"</b>",
       "NFL": "<span class='c muted'>"+esc(p.liveTeam||p.team||"")+"</span>",
-      "Proj": proj,
+      "Proj": projCell,
       "Floor–Ceil": range,
-      "Wk rank": num(p.wkRank!=null ? "#"+p.wkRank : "<span class='bad' title='no weekly rank'>–</span>"),
-      "Opp": "<span class='c'>"+esc(p.opp||"")+"</span>",
+      "Wk rank": wkCell,
+      "Opp": oppCell,
       "Grade": "<span class='c grade'>"+(p.grade?gradeTag(p.grade):"")+"</span>",
       "ROS rank": num(p.ros!=null ? "#"+p.ros : "–"),
       "Season pts": num(P && p.seasonProj!=null ? p.seasonProj.toFixed(0) : ""),
@@ -2593,7 +2600,7 @@
   function waiverRow(b, tag){
     const v = b.verdict; const cls = v.key==="add"?"good":v.key==="marginal"||v.key==="split"||v.key==="rental"?"warn":"";
     const wkly = ["K","DST"].includes(b.fa.pos);
-    const drop = b.drop ? "<b>"+esc(b.drop.name)+"</b> <span class='muted'>"+b.drop.pos+" · ROS #"+(b.drop.ros!=null?b.drop.ros+lensNote(b.drop):"–")+(b.drop.seasonProj!=null?" · "+b.drop.seasonProj.toFixed(0)+" season pts":"")+(wkly && b.drop.mu!=null?" · "+b.drop.mu.toFixed(1)+" proj this week":"")+"</span>" : v.free ? "<span class='muted'>nobody — open roster spot</span>" : "<span class='muted'>nobody</span>";
+    const drop = b.drop ? "<b>"+esc(b.drop.name)+"</b> <span class='muted'>"+b.drop.pos+" · ROS #"+(b.drop.ros!=null?b.drop.ros+lensNote(b.drop):"–")+(b.drop.seasonProj!=null?" · "+b.drop.seasonProj.toFixed(0)+" season pts":"")+(wkly ? (()=>{ const ow = oneGameWeek(R.me), ok = ow!=null ? oneGameKey(ow) : null; const kk = ok||"mu"; return b.drop[kk]!=null ? " · "+b.drop[kk].toFixed(1)+" proj "+(ok ? "W"+ow : "this week") : ""; })() : "")+"</span>" : v.free ? "<span class='muted'>nobody — open roster spot</span>" : "<span class='muted'>nobody</span>";
     // Same projection chain the Lineup tab prints (Jose 2026-11-01: "do these numbers include this same breakdown?") —
     // a pickup's number comes from the same predict() as a starter's, so show the same working.
     return "<div class='row grid'>"+playerLine(b.fa, tag||"", "FA")+projDetail(b.fa)+next4Detail(b.fa)+"<span class='sub'><span><span class='lbl' title='"+esc(WCOLS[0][1])+"'>"+WCOLS[0][0]+":</span> "+drop+"</span><span><span class='lbl' title='"+esc(WCOLS[1][1])+"'>"+WCOLS[1][0]+":</span> <span class='tag "+cls+"'>"+esc(v.text)+"</span>"+(v.dChamp!=null && Math.abs(v.dChamp)>=0.05?" <span class='muted' title='Change in your title odds from this add/drop (championship simulator; estimate)'>title "+pp(v.dChamp)+"</span>":"")+"</span></span></div>";
