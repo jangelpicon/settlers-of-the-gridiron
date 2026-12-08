@@ -884,6 +884,15 @@
     const weeks = {}; for (let k=S.week; k<=last; k++) weeks[k] = sits.has(k) ? 0 : odds==null ? 1 : po.has(k) ? odds : k<=reg ? 1 - LENS_REG*odds : 1;
     return { weeks, odds, sits:[...sits].sort((a,b)=>a-b), reg, playoff:[...po].sort((a,b)=>a-b), last };
   }
+  // One game left (SACK OF WHEAT, eliminated, sits W14, plays W15 — 2026-12-08): exactly one remaining week carries weight for this
+  // team. Rest-of-season rank prices games the team will never play; the only thing a man is worth is that week's projection.
+  function oneGameWeek(team){ if (HZ_BUSY || !S || S.week==null) return null; const H = horizonWeights(team || HZ_TEAM || R.me); if (!H) return null; const live = Object.keys(H.weeks).filter(k=>H.weeks[k]>0).map(Number); return live.length===1 ? live[0] : null; }
+  function oneGameKey(wk){ return wk===S.week ? "mu" : wk===S.week+1 ? "muNext" : null; }
+  // Position rank of a projection on that week's ESPN/Sleeper board: 1 + the men at his position projected higher.
+  function projPosRank(pos, v, key){ const list = (idx.posList && idx.posList[pos]) || []; if (!list.length || !P || !P.players || v==null) return null;
+    const kE = key==="mu" ? "espn" : "espnNext", kS = key==="mu" ? "sleeper" : "sleeperNext"; let better = 0, any = 0;
+    list.forEach(e=>{ const q = P.players[e.n || norm(e.name)]; if (!q) return; const vs = [q[kE], q[kS]].filter(x=>typeof x==="number"); if (!vs.length) return; any++; if (vs.reduce((a,b)=>a+b,0)/vs.length > v) better++; });
+    return any ? better+1 : null; }
   // Healthy position rank: his per-game average this season (games he actually played), read against this week's
   // ESPN/Sleeper consensus at his position; players without a game this week are scaled back in.
   function healthyPosRank(p){
@@ -918,11 +927,16 @@
     return { adj: Math.round(adj*1000)/1000, fw, mult: Math.round(mult*1000)/1000, weeks };
   }
   function horizonCheck(p){
-    p.horizon = null; p.sched = null;
+    p.horizon = null; p.sched = null; p.oneGame = null;
     if (HZ_BUSY || !P || !S || S.week==null || p.ros==null || !["QB","RB","WR","TE"].includes(p.pos)) return p;
     const team = HZ_TEAM || R.me, H = horizonWeights(team); if (!H) return p;
     const base = p.rosEff!=null ? p.rosEff : p.ros;
     let val = ROS_MAX - base, ret = null;
+    // (0) one game left: value = that week's projection, ranked on the position's board for that week; no projection (bye, out) = floor
+    { const live = Object.keys(H.weeks).filter(k=>H.weeks[k]>0).map(Number);
+      if (live.length===1){ const ow = live[0], key = oneGameKey(ow);
+        if (key){ const v = p[key]!=null ? p[key] : null, r = projPosRank(p.pos, v, key), eff = r!=null ? fpOverallAtPosRank(p.pos, r) : ROS_MAX;
+          p.oneGame = { week: ow, key, proj: v, posRank: r, from: base, rosEff: eff, team }; p.rosEff = eff; return p; } } }
     // (1) a return date: valued at his healthy rate × the share of the weeks that matter he plays
     const back = backDate(p), rw = back!=null ? weekOfDate(back) : null;
     if (rw!=null && rw > S.week){                                                  // already back, or no calendar: FP's rank stands
@@ -952,12 +966,13 @@
   }
   const LENS_SHOW = 5;     // slate-only moves print the valued rank when they shift him this many ranks or more (a return date always prints)
   const lensBase = p => p.roleDoubt ? p.roleDoubt.rosEff : p.ros;   // the rank the lens started from (the role check may already have moved it)
-  const lensOn = p => !!(p.horizon || (p.sched && lensBase(p)!=null && Math.abs(p.rosEff - lensBase(p)) >= LENS_SHOW));
-  const lensWhy = p => [p.horizon ? "back W"+p.horizon.ret : "", p.sched ? "slate ×"+p.sched.mult.toFixed(2) : ""].filter(Boolean).join(", ");
+  const lensOn = p => !!(p.horizon || p.oneGame || (p.sched && lensBase(p)!=null && Math.abs(p.rosEff - lensBase(p)) >= LENS_SHOW));
+  const lensWhy = p => [p.oneGame ? "W"+p.oneGame.week+" proj "+(p.oneGame.proj!=null ? p.oneGame.proj.toFixed(1) : "none") : "", p.horizon ? "back W"+p.horizon.ret : "", p.sched ? "slate ×"+p.sched.mult.toFixed(2) : ""].filter(Boolean).join(", ");
   const lensNote = p => lensOn(p) ? " → valued #"+p.rosEff+" ("+lensWhy(p)+")" : "";
   const slateTxt = p => p.sched ? p.sched.weeks.map(k=>"W"+k.w+" "+(k.home?"vs ":"@")+k.opp+" "+k.ratio.toFixed(2)).join(" · ")+" → ×"+p.sched.mult.toFixed(2)+" (trust "+p.sched.fw.toFixed(2)+")" : "";
   function lensTag(p){
     if (!lensOn(p)) return "";
+    if (p.oneGame) return "<span class='tag' title='One game left (W"+p.oneGame.week+"): valued by his W"+p.oneGame.week+" projection"+(p.oneGame.proj!=null ? " "+p.oneGame.proj.toFixed(1)+" = "+esc(p.pos)+p.oneGame.posRank+" on that board" : " (none — bye or out that week)")+" → #"+p.rosEff+" (FantasyPros #"+p.ros+")'>W"+p.oneGame.week+" #"+p.rosEff+"</span>";
     const h = p.horizon, hp = h && h.healthy;
     if (!h) return "<span class='tag "+(p.rosEff < p.ros ? "good" : "bad")+"' title='Playoff lens — remaining slate, graded by what each defense gives up to "+esc(p.pos)+"s, weighted by what each week is worth to "+esc(HZ_TEAM||R.me)+": "+esc(slateTxt(p))+" → valued ROS #"+p.rosEff+" (FantasyPros #"+p.ros+")'>lens #"+p.rosEff+"</span>";
     return "<span class='tag' title='Playoff lens: back ~W"+h.ret+(hp && hp.used ? "; healthy rate "+hp.rate.toFixed(1)+"/g over "+hp.n+" games = "+esc(p.pos)+hp.posRank : hp ? "; his "+hp.rate.toFixed(1)+"/g over "+hp.n+" games is no better than FantasyPros, so their number stands" : "; no healthy-rate sample yet, FantasyPros number stands")+"; plays "+Math.round(h.f*100)+"% of the weeks that matter to "+esc(h.team)+(h.odds!=null ? " ("+pct1(h.odds)+" to make the playoffs)" : "")+(p.sched ? "; slate "+esc(slateTxt(p)) : "")+" → valued ROS #"+p.rosEff+" (FantasyPros #"+p.ros+")'>lens #"+p.rosEff+"</span>";
@@ -965,6 +980,7 @@
   // One labelled line on the Waivers tab: the weights in force for the viewed team and who they move.
   function lensLine(me){
     const H = horizonWeights(R.me); if (!H) return "";
+    { const ow = oneGameWeek(R.me); if (ow!=null) return "<div class='suggest'>🎯 <b>One game left</b> · W"+ow+(H.sits.length ? " · Wk "+H.sits.join("/")+" sit ×0" : "")+(H.odds!=null ? " · playoffs "+pct1(H.odds) : "")+" · every player and free agent is valued by his <b>W"+ow+" projection</b>, not rest-of-season rank · the claim sheet lists W"+ow+" starters only"+fold("why", "Rest-of-season rank prices games this team will never play. With one game left a man is worth exactly what he scores in it, and bench depth is worth nothing — a claim has to start that week and beat the man he replaces by more than a coin flip ("+STREAM_TIE+").")+"</div>"; }
     const ks = Object.keys(H.weeks).map(Number);
     const span = ws => ws.length ? "Wk "+(ws.length>1 ? ws[0]+"–"+ws[ws.length-1] : ws[0]) : "";
     const regW = ks.filter(k=>k<=H.reg && !H.sits.includes(k)), poW = ks.filter(k=>H.playoff.includes(k));
@@ -2272,7 +2288,10 @@
   // Would this free agent START for me (rest-of-season lens, bye this week = present), and whom does he push out?
   // The lineup he joins is the same optimizer the trade math uses, so a TE9 on bye still counts as a starter.
   function lineupImpact(me, fa){
-    const before = tradeLineup(me), after = tradeLineup(me.concat([fa]));
+    // one game left: "would he start" is that week's lineup by that week's projection (FLEX by points), not the rank lineup
+    const ow = oneGameWeek(), ok = ow!=null ? oneGameKey(ow) : null;
+    const build = ok ? (ps => optimalLineup(ps.filter(p=>p[ok]!=null && !(p.ir || p.slot==="IR")).map(p=>({...p, onBye:false, pPlay:1})), ok, { week: ow })) : tradeLineup;
+    const before = build(me), after = build(me.concat([fa]));
     if (!after.used.has(fa.n)) return { starts:false, displaced:null };
     return { starts:true, displaced: me.find(p=>before.used.has(p.n) && !after.used.has(p.n)) || null };
   }
@@ -2308,9 +2327,19 @@
     const starts = !!(I && I.starts), displaced = I && I.displaced ? I.displaced.name : null;
     const over = later ? " · starts over "+later.name+" from W"+(S.week+1)+" — two-step: "+later.name+" plays this week and "+fa.name+(fa.onBye?" is on bye W"+S.week:" can't play this week")+", so drop "+drop.name+" now and "+later.name+" on Tuesday"
                : starts ? (displaced && displaced!==drop.name ? " · starts over "+displaced+" (he goes to your bench)" : displaced ? " · starts in his slot" : " · fills an empty starting slot") : " · bench depth only";
-    const seasonRaw = (fa.seasonProj!=null && ref.seasonProj!=null) ? fa.seasonProj - ref.seasonProj : null;
+    // One game left: "the season" is that one game — agreement is the week's projection beyond a coin flip, and an add must START
+    // that week (bench depth is worth nothing to a team with one game to play). Otherwise ESPN's season number, as before.
+    const ow = oneGameWeek(), ok = ow!=null ? oneGameKey(ow) : null, sp = ok ? "W"+ow+" pts" : "season pts";
+    const seasonRaw = ok ? ((fa[ok]!=null && ref[ok]!=null) ? fa[ok] - ref[ok] : null) : ((fa.seasonProj!=null && ref.seasonProj!=null) ? fa.seasonProj - ref.seasonProj : null);
     const seasonDelta = seasonRaw==null ? null : (Math.abs(seasonRaw) < 1 ? Math.round(seasonRaw*10)/10 : Math.round(seasonRaw));
-    const seasonOk = seasonRaw==null || seasonRaw >= 0;   // unrounded, same test the suggestion box uses
+    const seasonOk = seasonRaw==null || seasonRaw >= (ok ? STREAM_TIE : 0);   // unrounded, same test the suggestion box uses
+    if (ok && !["K","DST"].includes(fa.pos)){
+      if (!(imp && imp.starts)) return { key:"pass", rosDelta, seasonDelta, starts:false, displaced:null, later:null, text:"pass — doesn't start W"+ow+(fa[ok]!=null ? " ("+fa[ok].toFixed(1)+" proj)" : " (no W"+ow+" projection)")+"; with one game left bench depth is worth nothing" };
+      // the gain is over the man he pushes out of that week's lineup (or the slot he fills), beyond a coin flip
+      const overP = imp.displaced || null, g = fa[ok]==null ? null : overP ? (overP[ok]!=null ? fa[ok] - overP[ok] : null) : fa[ok];
+      const gD = g==null ? null : Math.round(g*10)/10, gTxt = g==null ? "?" : (g>=0?"+":"")+g.toFixed(1), who = overP ? overP.name : "an empty slot";
+      if (g!=null && g >= STREAM_TIE) return { key:"add", rosDelta, seasonDelta: gD, starts:true, displaced: overP ? overP.name : null, later:null, text:"ADD: starts W"+ow+" over "+who+", "+gTxt+" W"+ow+" pts" };
+      return { key:"pass", rosDelta, seasonDelta: gD, starts:true, displaced: overP ? overP.name : null, later:null, text:"pass — starts W"+ow+" but only "+gTxt+" over "+who+", a coin flip (within "+STREAM_TIE+")" }; }
     if (["K","DST"].includes(fa.pos)){
       // One rule, two surfaces (2026-10-27: the table said "swap Bass +2.4 · season upgrade" at the old 1.5 bar while the
       // claim sheet, on the 3.0 bar + season tiers, picked McPherson). Mirror weeklyStreamStatus exactly:
@@ -2329,16 +2358,16 @@
         text: wk==null ? "no projection" : (wk>0 ? wkTxt+" this week — "+(isEliteUnit(drop) ? "under the "+STREAM_BAR.toFixed(0)+"-point bar for dropping a top-8 season unit" : "a coin flip (within "+STREAM_TIE+"), nothing to gain") : "keep yours ("+wkTxt+" this week)") };
     }
     if (fa.pos==="QB"){
-      if (rosDelta >= ROS_MARGIN && seasonOk) return { key:"add", rosDelta, seasonDelta, text:"SWAP: better than "+drop.name+" for the season (+"+rosDelta+" ROS spots"+(seasonDelta!=null?", +"+seasonDelta+" season pts":"")+")" };
+      if (rosDelta >= ROS_MARGIN && seasonOk) return { key:"add", rosDelta, seasonDelta, text:"SWAP: better than "+drop.name+" for the season (+"+rosDelta+" ROS spots"+(seasonDelta!=null?", +"+seasonDelta+" "+sp:"")+")" };
       if (rosDelta > 0 && seasonOk) return { key:"marginal", rosDelta, seasonDelta, text:"marginal over "+drop.name+" (+"+rosDelta+" ROS spots) — watch him, not worth the churn yet" };
       return { key:"rental", rosDelta, seasonDelta, text:"1-week rental — only if your QB is out or on bye" };
     }
-    if (rosDelta >= ROS_MARGIN && seasonOk) return { key:"add", rosDelta, seasonDelta, starts, displaced, later, text:"ADD: +"+rosDelta+" ROS spots over "+ref.name+(seasonDelta!=null?", +"+seasonDelta+" season pts":"")+over };
-    if (rosDelta > 0 && seasonOk) return { key:"marginal", rosDelta, seasonDelta, starts, displaced, later, text:"marginal: +"+rosDelta+" ROS spots over "+ref.name+(seasonDelta!=null?", +"+seasonDelta+" season pts":"")+over+" — not worth the churn" };
+    if (rosDelta >= ROS_MARGIN && seasonOk) return { key:"add", rosDelta, seasonDelta, starts, displaced, later, text:"ADD: +"+rosDelta+" ROS spots over "+ref.name+(seasonDelta!=null?", +"+seasonDelta+" "+sp:"")+over };
+    if (rosDelta > 0 && seasonOk) return { key:"marginal", rosDelta, seasonDelta, starts, displaced, later, text:"marginal: +"+rosDelta+" ROS spots over "+ref.name+(seasonDelta!=null?", +"+seasonDelta+" "+sp:"")+over+" — not worth the churn" };
     // The two season-long sources disagree. Not an ADD (the rule needs both), but not silent either — a starter-level
     // upgrade on FantasyPros' number is a judgment call Jose should see, not a "pass" buried in the table.
-    if (rosDelta >= ROS_MARGIN) return { key:"split", rosDelta, seasonDelta, starts, displaced, later, text:"split — FantasyPros says yes (+"+rosDelta+" ROS spots over "+ref.name+over+") but ESPN's season projection says no ("+seasonDelta+" pts); your call" };
-    if (rosDelta > 0) return { key:"pass", rosDelta, seasonDelta, starts, displaced, later, text:"pass — ESPN season projection says no ("+seasonDelta+" pts)" };
+    if (rosDelta >= ROS_MARGIN) return { key:"split", rosDelta, seasonDelta, starts, displaced, later, text:"split — FantasyPros says yes (+"+rosDelta+" ROS spots over "+ref.name+over+") but "+(ok ? "his W"+ow+" projection" : "ESPN's season projection")+" says no ("+seasonDelta+" pts); your call" };
+    if (rosDelta > 0) return { key:"pass", rosDelta, seasonDelta, starts, displaced, later, text:"pass — "+(ok ? "his W"+ow+" projection" : "ESPN season projection")+" says no ("+seasonDelta+" pts)" };
     return { key:"pass", rosDelta, seasonDelta, starts, displaced, later, text:"pass — worse than "+ref.name+" for the season ("+rosDelta+" spots)" };
   }
   // Open roster spot: the best free agents become FREE adds (no drop). The "add" tier is the free agents who beat
@@ -2584,6 +2613,7 @@
     h += subOpen("season")+"<h2>Waiver moves that beat your bench — season-long only</h2><div style='margin-bottom:6px'>"+fold("how this list is built", "An add/drop is suggested only when the free agent is better for the <b>rest of the season</b>, judged two ways at once: FantasyPros rest-of-season rank (refreshed Tuesdays) must be at least "+ROS_MARGIN+" spots better, and ESPN's live full-season projection must agree. This week's matchup is never a reason to drop a player. Smaller edges are listed as marginal so you don't churn.")+"</div>";
     h += lensLine(me);
     const NV = nextWeekView(me, true); // next week's byes/holes — every claim row prints its bye fit against this
+    const ONE = oneGameWeek(R.me), ONEK = ONE!=null ? oneGameKey(ONE) : null; // one game left: rows print that week's projection, not season points
     // ===== ONE LIST (Jose 2026-11-03: "this is confusing, I just want one list") =====
     // Everything that used to be its own stack of cards — out starters, questionable starters, next week's bye holes —
     // is now (a) ONE context line each, and (b) rows on the single claim sheet below, numbered with everything else.
@@ -2723,7 +2753,7 @@
         + (byes.length ? " <b>Heads-up:</b> "+esc(byes.join(", "))+" on bye next week." : "")
         + fold("why", "A this-week streamer buys you nothing, and next week's projections aren't in yet. Season-long claims below still apply."+(byes.length ? " Claim a replacement for "+esc(byes.join(", "))+" after Tuesday's refresh, when next week's numbers load." : " Next week's streamer call comes with Tuesday's refresh."))+"</div>";
     }
-    if (!sugg.length && !streamC.length && !holeRows.length) h += "<div class='muted'>Nothing on the wire is a clear season-long upgrade over your bench; K/DST fine this week.</div>"; // the test gate keys on "Nothing on the wire is a clear season-long upgrade" for the empty-sheet path
+    if (!sugg.length && !streamC.length && !holeRows.length) h += "<div class='muted'>"+(ONEK ? "Nothing on the wire is a clear W"+ONE+" upgrade over your lineup (nobody starts for you by more than a coin flip); K/DST call comes with that week's refresh." : "Nothing on the wire is a clear season-long upgrade over your bench; K/DST fine this week.")+"</div>"; // the test gate keys on "Nothing on the wire is a clear season-long upgrade" for the empty-sheet path
     if (!sugg.length && !streamC.length && !holeRows.length) streamHolds.filter(st=>st.verdict==="hold").forEach(st=>{ h += "<div class='suggest'>✋ <b>"+(st.unit ? "Hold "+esc(st.unit.name) : "No "+st.pos+" rostered")+"</b> ("+st.pos+(st.unit && st.unit.posRank?", "+esc(st.unit.posRank)+" for the season":"")+")"+fold("why", esc(st.reason))+"</div>"; });
     if (sugg.length || streamC.length || holeRows.length){
       h += "<div style='margin-bottom:6px'><b>Your claim sheet — enter exactly this in ESPN, top to bottom.</b>"+fold("how to read it", "Same shape as ESPN's Pending Waiver Claims: one row per claim, priority order, add + drop. A <b>backup</b> row re-tries the same add with the next drop, for when the first drop is already gone; a row without a backup simply fails if its drop is taken — that's fine and by design. Holes first (this week, then next week's byes), then season-long upgrades, then weekly K/DST streams.")+"</div>";
@@ -2731,7 +2761,7 @@
       // Live designation, same source as the lineup rows (2026-10-20: DJ Moore flipped OUT→Q on ESPN mid-afternoon; the
       // row printed the 2 AM injury file's "O" while the claim logic, correctly, used the live Q — looked like a bug).
       const claimInj = p => { const code = P ? p.injLive : (p.inj ? p.inj.code : null); if (!code || code==="ACT") return ""; const note = p.injNote || (p.inj && p.inj.note) || ""; const pct = (P && p.pPlay>0 && p.pPlay<1) ? " "+Math.round(p.pPlay*100)+"%" : ""; return ", "+esc(code==="O"?"OUT":code)+pct+(note?" · "+esc(note):""); };
-      const player = (p, dropSide) => "<b"+(dropSide?"":" class='hl'")+">"+esc(p.name)+"</b>, "+esc(p.team||"?")+" "+p.pos+" <span class='muted'>(ROS "+(p.ros!=null?"#"+p.ros:"unranked")+lensNote(p)+(p.seasonProj!=null?", "+p.seasonProj.toFixed(0)+" season pts":"")+claimInj(p)+")</span>";
+      const player = (p, dropSide) => "<b"+(dropSide?"":" class='hl'")+">"+esc(p.name)+"</b>, "+esc(p.team||"?")+" "+p.pos+" <span class='muted'>(ROS "+(p.ros!=null?"#"+p.ros:"unranked")+lensNote(p)+(ONEK ? (p[ONEK]!=null ? ", "+p[ONEK].toFixed(1)+" proj W"+ONE : ", no W"+ONE+" projection") : (p.seasonProj!=null?", "+p.seasonProj.toFixed(0)+" season pts":""))+claimInj(p)+")</span>";
       const openN = openSpots(me);
       if (openN>0){ const mv = irMoves(me);
         h += "<div class='suggest'>🟢 <b>You have "+openN+" open roster spot"+(openN>1?"s":"")+"</b> ("+activeCount(me)+" of "+ROSTER_ACTIVE+" filled"+(mv.length?", IR slot empty":"")+") — first claim is free."+(mv.length?" <b>Step 0: move "+mv.map(p=>esc(p.name)+" (OUT"+(p.injNote?", "+esc(p.injNote):"")+")").join(" and ")+" to your IR slot</b>":"")
@@ -2763,7 +2793,7 @@
           h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop <span class='muted'>nobody — open roster spot</span>"+timingHtml(s.add,false)+(s.need?" <span class='tag good'>fills a need: "+s.add.pos+"</span>":"")+(s.starts?" <span class='tag good'>would start"+(s.displaced && s.displaced!==(s.ref&&s.ref.name)?" over "+esc(s.displaced):"")+"</span>":"")+fold("why", (s.backup?"":title)+vs+" · "+back+(s.fit?"<br><span class='tag warn'>"+esc(s.fit)+"</span>":"")+byeFitLine(s.add, NV)+timingNote(s.add))+"</div>";
           return;
         }
-        let note = (s.dChamp!=null ? "title "+pp(s.dChamp)+(s.dChamp===0?" (depth only — doesn't crack your starting nine)":"")+" · " : "")+"+"+s.gain+" rest-of-season spots"+(s.later?" over "+esc(s.later.name):"")+(s.seasonDelta!=null?" · "+(s.seasonDelta>=0?"+":"")+s.seasonDelta+" projected season points":" · ESPN season projection missing for one of them")+" — "+(s.agree?"both sources agree":"rank only");
+        let note = (s.dChamp!=null ? "title "+pp(s.dChamp)+(s.dChamp===0?" (depth only — doesn't crack your starting nine)":"")+" · " : "")+"+"+s.gain+" rest-of-season spots"+(s.later?" over "+esc(s.later.name):"")+(s.seasonDelta!=null?" · "+(s.seasonDelta>=0?"+":"")+s.seasonDelta+(ONEK ? " projected W"+ONE+" points" : " projected season points"):(ONEK ? " · W"+ONE+" projection missing for one of them" : " · ESPN season projection missing for one of them"))+" — "+(s.agree?"both sources agree":"rank only");
         // Two-step: the starter he replaces plays this week and the add doesn't (bye / out), so the claim spends a spare
         // bench man now and the starter goes Tuesday — the slot is never empty on game day.
         if (s.later) note = "<b>Two-step.</b> "+esc(s.later.name)+" is your "+s.later.pos+" this week and "+esc(s.add.name)+(s.add.onBye?" is on bye W"+S.week:" can't play this week")+" — dropping him now leaves that slot empty on game day. Drop "+esc(s.drop.name)+" now (bench, not in this week's lineup); <b>Tuesday, drop "+esc(s.later.name)+"</b>"+(s.drop.pos!==s.add.pos?" and re-add a "+s.drop.pos+" from the wire if you want the depth back":"")+". · "+note;
@@ -3790,7 +3820,7 @@
     dropOrder:()=>{ const me = myTeam(); const bench = ladderBench(me); return dropOrder(me, bench); }, fitNote, scarcityPool, ladderBench, irHolders, hurtKeep, hurtKeeps, lineupImpact, dropCandidate, dropVerdict, opensHole, holeWeek, swapGain, thisWeekHoles, thisWeekLineup, weekLive, keptNote, keptForNextWeek,
     winProbAt, winProbSeries, winLogPoints, setWinLog:(w)=>{ WPL=w||null; }, wouldStartHealthy, rentalImpact, setWaiverSub:(sub,pos)=>{ if (sub) WSUB = sub; if (pos!=null) WALLPOS = pos; renderWaivers(); }, getWaiverSub:()=>({ sub:WSUB, pos:WALLPOS }), topScorersThisWeek:(qb)=>{ const me = myTeam(); return topScorersThisWeek(me, freeAgents().filter(p=>!undraftable(p)), lineupKey(), !!qb); }, TOP_WEEK, TOP_WEEK_QB, rentalRows:(pos)=>rentalRows(myTeam(), freeAgents().filter(p=>!undraftable(p)), pos, lineupKey()), shakyStarters:()=>weekStarters(myTeam(), lineupKey()).filter(s=>shaky(s.p) && !["K","DST"].includes(s.p.pos)), STREAM_ROWS,
     setTeamParam:(qs)=>{ applyTeamParam(qs); buildIndex(); renderAll(); },
-    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), horizonWeights, weekOfDate, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
+    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
     benchSkill:()=>{ const me = myTeam(); const bench = ladderBench(me); return bench.filter(p=>!["K","DST"].includes(p.pos)); },
     waiverBoard:(list)=>{ const me = myTeam(); const bench = ladderBench(me); return waiverBoard(me, bench, list || freeAgents().filter(p=>!undraftable(p))); } };
   if (!window.__seasonNoAutoLoad) load();

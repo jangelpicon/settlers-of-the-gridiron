@@ -361,7 +361,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // Hole rows (an out starter, "if he sits", next week's byes) are claim-sheet rows too — Parker Washington out → three TE rentals
   // made a sheet with zero season-long claims and zero K/DST streams (2026-12-08). The rendered sheet (lastSheet) is the oracle.
   const LSH = T.lastSheet();
-  assert(/Your drop order/.test(wtxt2) && ((LSH.sugg.length || SC.length || LSH.holeRows.length) ? /Your claim sheet — enter exactly this in ESPN/.test(wtxt2) : /Nothing on the wire is a clear season-long upgrade/.test(wtxt2)), "waiver tab shows the drop order plus the claim sheet (or the empty-wire note when there are no season-long, hole, OR weekly K/DST moves)");
+  assert(/Your drop order/.test(wtxt2) && ((LSH.sugg.length || SC.length || LSH.holeRows.length) ? /Your claim sheet — enter exactly this in ESPN/.test(wtxt2) : /Nothing on the wire is a clear (season-long|W\d+) upgrade/.test(wtxt2)), "waiver tab shows the drop order plus the claim sheet (or the empty-wire note when there are no season-long, hole, OR weekly K/DST moves)");
   assert(SC.every(s => ["K","DST"].includes(s.pos) && (s.drop == null || s.drop.pos === s.pos)), "weekly stream claims are K/DST only and swap straight for your own (" + SC.map(s => s.pos + ":" + s.add.name).join(", ") + ")");
   assert(!SC.length || (/weekly (K|DST)/.test(wtxt2) && SC.every(s => rx(s.add.name).test(wtxt2))), "weekly K/DST streams appear on the claim sheet, tagged weekly, so the order is never empty when there's a stream to make");
   // ---- K/DST streaming: rest-of-season aware, backup chain, full-roster drop (2026-10-13 Broncos/Mevis lessons) ----
@@ -1704,7 +1704,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     const flagged = everyone.filter(p => p.roleDoubt);
     assert(flagged.length <= Math.ceil(everyone.length * 0.15), "role check flags a minority of rostered skill players (" + flagged.length + " of " + everyone.length + ")");
     assert(flagged.every(p => p.rosEff > p.ros && p.roleDoubt.gap >= 15 && /^(QB|RB|WR|TE)\d+$/.test(p.roleDoubt.espn)), "every flagged player is valued WORSE than his consensus rank, by a 15+ spot position gap (" + flagged.map(p => p.name + " " + p.roleDoubt.fp + "→" + p.roleDoubt.espn).join(", ") + ")");
-    assert(everyone.filter(p => !p.roleDoubt && !p.horizon && !p.sched).every(p => p.rosEff === p.ros) && everyone.filter(p => !p.roleDoubt && !p.horizon && p.sched).every(p => Math.abs(p.rosEff - Math.max(1, Math.min(420, Math.round(420 - (420 - p.ros) * p.sched.mult)))) <= 1), "unflagged players keep their consensus rank as the valuation rank (role check and playoff lens are the only movers)");
+    assert(everyone.filter(p => !p.roleDoubt && !p.horizon && !p.sched && !p.oneGame).every(p => p.rosEff === p.ros) && everyone.filter(p => !p.roleDoubt && !p.horizon && p.sched).every(p => Math.abs(p.rosEff - Math.max(1, Math.min(420, Math.round(420 - (420 - p.ros) * p.sched.mult)))) <= 1), "unflagged players keep their consensus rank as the valuation rank (role check and playoff lens are the only movers)");
     // Cam Skattebo regression (2026-10-20): FantasyPros RB25 while ESPN's season projection sat in the RB50s after he lost the job —
     // the trade engine kept pricing him as a starter. Data-driven: asserts only while the feeds still disagree.
     const sk = T.info({ name: "Cam Skattebo", pos: "RB", team: "NYG" });
@@ -2042,8 +2042,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     assert(mine.filter(p=>p.horizon).every(p=>p.sched.weeks.every(k=>k.w>=p.horizon.ret)), "weeks before a hurt player's return are not in his slate grade");
     const wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
     assert(/Playoff lens[^·]*·.*slate graded/.test(wt), "the Waivers lens line says the remaining slate is graded");
-    const big = everyone.filter(p=>!p.horizon && T.lensOn(p));
-    const small = everyone.filter(p=>!p.horizon && p.sched && !T.lensOn(p));
+    const big = everyone.filter(p=>!p.horizon && !p.oneGame && T.lensOn(p));   // one-game players (SACK OF WHEAT W15) are valued by projection, not the slate
+    const small = everyone.filter(p=>!p.horizon && !p.oneGame && p.sched && !T.lensOn(p));
     assert(big.every(p=>Math.abs(p.rosEff-T.lensBase(p))>=T.LENS_SHOW) && small.every(p=>Math.abs(p.rosEff-T.lensBase(p))<T.LENS_SHOW), "slate-only moves print the valued rank only at " + T.LENS_SHOW + "+ ranks from where the lens started (role check excluded; " + big.length + " shown, " + small.length + " quiet)");
     const clampR = v => Math.max(1, Math.min(420, Math.round(420 - v))); // the page clamps the valued rank to 1..420 (a #1 with a soft slate stays #1)
     assert(everyone.filter(p=>p.sched && !p.horizon).every(p=>Math.abs(p.rosEff - clampR((420-T.lensBase(p))*p.sched.mult)) <= 1), "the slate multiplies the rank the lens started from — FP's, or the role check's when it fired (clamped to 1..420)");
@@ -2235,6 +2235,28 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   }
 
   // ======================= DEPLOY-BLOCKING smoke: every team view renders every tab =======================
+  // ---- one game left (Jose 2026-12-08, SACK OF WHEAT eliminated with W15 to play): value = that week's projection, claims must start ----
+  console.log("== One game left lens ==");
+  { T.inject(season, rosters, exclusions, tradeLog, unlockedProjections, espnPool, matchups, histReal);
+    const save = T.getRosters(); let oneTeams = 0;
+    Object.keys(save.teams).forEach(t => { T.setTeamParam("team=" + encodeURIComponent(t)); const ow = T.oneGameWeek(t);
+      const tm = T.getRosters().teams[t].map(T.info).filter(p => ["QB","RB","WR","TE"].includes(p.pos) && p.ros != null);
+      if (ow == null) { assert(tm.every(p => !p.oneGame), t + ": more than one week left → no one-game lens"); return; }
+      oneTeams++;
+      const key = ow === season.week ? "mu" : "muNext";
+      assert(tm.every(p => p.oneGame && p.oneGame.week === ow && p.oneGame.key === key), t + ": one game left (W" + ow + ") → every skill player carries the one-game lens");
+      ["QB","RB","WR","TE"].forEach(pos => { const ps = tm.filter(p => p.pos === pos).sort((a, b) => (b[key] != null ? b[key] : -1) - (a[key] != null ? a[key] : -1));
+        assert(ps.every((p, i) => i === 0 || ps[i-1].rosEff <= p.rosEff), t + ": " + pos + " valued in W" + ow + " projection order (" + ps.map(p => p.name + " " + p[key] + "→#" + p.rosEff).join(", ") + ")"); });
+      assert(tm.filter(p => p[key] == null).every(p => p.rosEff === 420), t + ": no W" + ow + " projection (bye/out) → floor");
+      const LS = T.lastSheet();
+      const byName = n => tm.find(p => p.name === n);
+      assert(LS.sugg.every(s => s.free || (s.starts && s.drop && s.add[key] != null && (s.add[key] - (s.displaced && byName(s.displaced) && byName(s.displaced)[key] != null ? byName(s.displaced)[key] : 0)) >= T.STREAM_TIE - 1e-9)), t + ": every claim starts W" + ow + " and beats the man it pushes out by more than a coin flip (" + LS.sugg.map(s => s.add.name + " " + s.add[key] + " over " + (s.displaced || "empty") + ", drop " + (s.drop ? s.drop.name : "none")).join(", ") + ")");
+      const wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
+      assert(/One game left/.test(wt) && new RegExp("W" + ow + " projection").test(wt), t + ": the lens line says one game left and names the week");
+      assert(!/projected season points|season pts\)/.test(wt.slice(wt.indexOf("Your claim sheet"))), t + ": no claim row sells season points to a one-game team"); });
+    console.log("  one-game teams this snapshot: " + oneTeams);
+    T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me));
+    T.inject(season, rosters, exclusions, tradeLog, unlockedProjections); }
   // ---- provisional (dashed) letters on a live game day (Jose 2026-12-08: Monday W13 the z/x/e hinged on five MNF players; statuses must move with live games) ----
   console.log("== Playoffs: provisional letters on a live day ==");
   { const liveP = JSON.parse(JSON.stringify(projections));
