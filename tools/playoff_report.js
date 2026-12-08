@@ -58,7 +58,7 @@ function renderHtml(V) {
     const P0 = V.rows.filter(r => r.state !== "bubble" && r.state !== "out").length || 6;
     V.rows.forEach((r, k) => {
       const [ic, lab, col] = STATE[r.state];
-      h += 92; parts.push(`<div class="row${r.mine ? " mine" : ""}"><div class="seed">${r.seed}</div><div class="who"><div class="name">${r.letters ? `<span class="lt${r.letters === "e" ? " e" : ""}">${r.letters}</span>` : ""}${starName(r.team, r.mine)}</div><div class="meta">${esc(r.rec)} · ${Math.round(r.pf).toLocaleString("en-US")} pts${r.note ? " · " + esc(r.note.replace(/^clinches with (\d+) more wins?$/, "$1 more to clinch").replace(/^needs (\d+) of (\d+) \+ help$/, "needs $1 of $2 + help")) : ""}</div></div>
+      h += 92; parts.push(`<div class="row${r.mine ? " mine" : ""}"><div class="seed">${r.seed}</div><div class="who"><div class="name">${r.letters ? `<span class="lt${r.letters === "e" ? " e" : ""}">${r.letters}</span>` : ""}${r.lettersHold ? `<span class="lt proj${r.lettersHold === "e" ? " e" : ""}">${r.lettersHold}</span>` : ""}${starName(r.team, r.mine)}</div><div class="meta">${esc(r.rec)} · ${Math.round(r.pf).toLocaleString("en-US")} pts${r.note ? " · " + esc(r.note.replace(/^clinches with (\d+) more wins?$/, "$1 more to clinch").replace(/^needs (\d+) of (\d+) \+ help$/, "needs $1 of $2 + help")) : ""}</div></div>
         <div class="bar"><div class="fill" style="width:${Math.max(2, Math.round(r.poff * 100))}%"></div><div class="pct">${P(r.poff)}</div></div>
         <div class="title">${r.state === "out" ? "–" : P(r.title)}<small>title</small></div>
         <div class="chip" style="--c:${col}"><span>${ic}</span>${lab}</div></div>`);
@@ -120,7 +120,7 @@ function renderHtml(V) {
   .txt .name{font-size:30px} .need{font-size:22px;color:var(--t2);margin-top:6px} .root{font-size:21px;color:var(--t3);margin-top:6px;line-height:1.2;max-height:52px;overflow:hidden}
   .sd{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--s3);font-size:19px;font-weight:800;margin:0 10px;color:var(--t2)} .t.l .sd{margin-left:0} .t.r .sd{margin-right:0}
   .trow{height:64px;display:grid;grid-template-columns:1fr 420px;align-items:center;gap:16px;border-bottom:1px solid var(--s2)} .trow .name{font-size:27px}
-  .lt{display:inline-block;font-weight:800;color:var(--star);margin-right:6px} .lt.e{color:#d03b3b}
+  .lt{display:inline-block;font-weight:800;color:var(--star);margin-right:6px} .lt.e{color:#d03b3b} .lt.proj{font-weight:700;border:2px dashed #b08a3a;padding:0 6px;border-radius:6px}
   .today{padding-top:8px} .bt{height:56px;display:flex;align-items:center;gap:10px;font-size:26px;font-weight:700;border-bottom:1px solid var(--s2);white-space:nowrap;overflow:hidden} .bt small{font-size:19px;color:var(--t3);font-weight:500;margin:0 8px} .bt .sd{margin:0}
   .scn{font-size:22px;color:var(--t2);line-height:30px;padding-top:7px;border-bottom:1px solid var(--s2);overflow:hidden} .scn b{color:var(--t1)} .scn b.bad{color:#d03b3b} .scn i{font-style:normal;color:var(--t3);font-weight:800;font-size:17px;margin:0 6px}
   .foot{height:60px;display:flex;align-items:flex-end;font-size:19px;color:var(--t3)}
@@ -162,9 +162,10 @@ function renderHtml(V) {
     PP.rows.forEach(r => {
       const bits = [r.rec, `${pts(r.pf)} pts`, `in ${P(r.poff)}`];
       if (r.state !== "out") { if (PP.byes && r.bye >= 0.005) bits.push(`bye ${P(r.bye)}`); bits.push(`title ${P(r.title)}`); }
-      lines.push(`${r.seed}. ${star(r.team)}${r.letters ? r.letters + "-" : ""}${r.team} · ${bits.join(" · ")} · ${chip(r)}${r.need ? " · " + r.need : ""}`);
-      V.rows.push({ seed: r.seed, team: r.team, mine: MINE.includes(r.team), rec: r.rec, pf: r.pf, poff: r.poff, bye: r.bye, title: r.title, state: r.state === "hunt" ? "bubble" : r.state, note: r.need, letters: r.letters });
+      lines.push(`${r.seed}. ${star(r.team)}${r.letters ? r.letters + "-" : ""}${r.lettersHold ? "(" + r.lettersHold + ")" : ""}${r.team} · ${bits.join(" · ")} · ${chip(r)}${r.need ? " · " + r.need : ""}`);
+      V.rows.push({ seed: r.seed, team: r.team, mine: MINE.includes(r.team), rec: r.rec, pf: r.pf, poff: r.poff, bye: r.bye, title: r.title, state: r.state === "hunt" ? "bubble" : r.state, note: r.need, letters: r.letters, lettersHold: r.lettersHold });
     });
+    if (PP.rows.some(r => r.lettersHold)) lines.push("(letter) = if today's numbers hold; a plain letter is clinched/eliminated over finished games");
     if (PP.today) { lines.push(""); lines.push(`If the playoffs started today: ${PP.today.byes.map(b => `(${b.seed}) ${b.team} bye`).concat(PP.today.games.map(g => `(${g.as}) ${g.away} at (${g.hs}) ${g.home}`)).join(" · ")}`); V.today = PP.today; }
     if (PP.games.length) {
       lines.push(""); lines.push(`This week (W${cw})${PP.games.some(g => g.projHome != null) ? ", win odds from the lineup projections" : ""}:`);

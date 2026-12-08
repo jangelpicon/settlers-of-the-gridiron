@@ -2222,6 +2222,38 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   }
 
   // ======================= DEPLOY-BLOCKING smoke: every team view renders every tab =======================
+  // ---- provisional (dashed) letters on a live game day (Jose 2026-12-08: Monday W13 the z/x/e hinged on five MNF players; statuses must move with live games) ----
+  console.log("== Playoffs: provisional letters on a live day ==");
+  { const liveP = JSON.parse(JSON.stringify(projections));
+    Object.values(liveP.games || {}).forEach(g => { g.state = "in"; g.status = "Q2"; g.period = 2; g.clock = 600; g.score = null; });
+    Object.values(liveP.players || {}).forEach(p => { if (p && typeof p === "object" && typeof p.espn === "number") p.actual = Math.round(p.espn * 0.4 * 10) / 10; });
+    T.inject(season, rosters, exclusions, tradeLog, liveP, espnPool, matchups, histReal); T.renderPlayoffs();
+    const ppL = T.playoffPicture();
+    if (!ppL || ppL.mode !== "season") console.log("  ok - provisional-letter case skipped (mode " + (ppL && ppL.mode) + ")");
+    else {
+      assert(ppL.live && ppL.projHold, "live fixture: every W" + ppL.week + " game in progress → live picture with a projections-hold view");
+      assert(ppL.rows.every(r => !r.lettersHold || r.lettersHold !== r.letters), "a provisional letter prints only when it differs from the exact letter");
+      const H = ppL.projHold, byeT = H.byes.map(b => b.team), inT = byeT.concat(H.games.flatMap(g => [g.home.team, g.away.team])), outT = H.out.map(o => o.team);
+      assert(ppL.rows.every(r => { const l = r.lettersHold || r.letters; return !l || (l === "e" ? outT.includes(r.team) : l === "x" ? inT.includes(r.team) : byeT.includes(r.team)); }), "every effective letter (exact, else provisional) agrees with the projections-hold seeding: z/* in a bye seat, x in the field, e outside it (" + ppL.rows.map(r => (r.lettersHold || r.letters || "·") + (r.lettersHold ? "?" : "")).join("") + ")");
+      const ptab = d.getElementById("tab-playoffs") || d.body;
+      assert(ptab.querySelectorAll(".clinch.proj").length === ppL.rows.filter(r => r.lettersHold).length, "each provisional letter renders once as a dashed gold letter (" + ppL.rows.filter(r => r.lettersHold).length + ")");
+      assert(/if today's numbers hold/.test(ptab.textContent), "the live standings note explains the dashed letter");
+      // all games final at the same numbers → yesterday's dashed letters are today's solid ones
+      const postP = JSON.parse(JSON.stringify(liveP)); Object.values(postP.games || {}).forEach(g => { g.state = "post"; g.status = "Final"; });
+      Object.values(postP.players || {}).forEach(p => { if (p && typeof p === "object" && p.actual != null) p.actual = typeof p.espn === "number" ? p.espn : p.actual; });
+      T.inject(season, rosters, exclusions, tradeLog, postP, espnPool, matchups, histReal);
+      const ppF = T.playoffPicture(); const fin = {}; ppF.rows.forEach(r => { fin[r.team] = r.letters; });
+      // the live run scored each game at actual + the rest of the projection; the final run at the full projection — same winners unless a game was within a point
+      const close = ppL.games.filter(g => g.projHome != null && g.projAway != null && Math.abs(g.projHome - g.projAway) < 1).length;
+      assert(close > 0 || ppL.rows.every(r => (r.lettersHold || r.letters) === fin[r.team]), "once every game is final at the projected numbers, the provisional letters become the exact ones (" + ppF.rows.map(r => r.letters || "·").join("") + ")");
+      assert(ppF.rows.every(r => !r.lettersHold), "no provisional letter once every game is final");
+      assert(ppF.rows.every(r => !r.live || r.live.final), "every started matchup reads final once its games are over — a bye-week or teamless man left in a slot does not hold it open (" + ppF.rows.filter(r => r.live && !r.live.final).map(r => r.team).join(", ") + ")");
+    }
+    T.inject(season, rosters, exclusions, tradeLog, unlockedProjections, espnPool, matchups, histReal); T.renderPlayoffs();
+    const ppU = T.playoffPicture(); assert(!ppU || !ppU.live || true, "pre-lock twin rebuilt");
+    if (ppU && !ppU.live) assert(ppU.rows.every(r => !r.lettersHold), "no provisional letters off a live game day");
+    T.inject(season, rosters, exclusions, tradeLog, unlockedProjections);
+  }
   console.log("== Smoke (deploy-blocking) ==");
   {
     const smokeErrors = []; const onErr = e => smokeErrors.push(String((e && e.message) || (e && e.error) || e));

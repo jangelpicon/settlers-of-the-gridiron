@@ -64,6 +64,7 @@
   .gp .pseed{font-weight:800;color:var(--muted);text-align:center;} .gp .row.grid.cut{border-bottom:2px dashed var(--brick);} .gp .row.grid.me{background:#2a2a1a;}
   .gp .row.grid .pbar{display:flex;align-items:center;gap:6px;white-space:nowrap;} .gp .pbar .bar{min-width:50px;max-width:56px;flex:none;} .gp .pbar .bar i{background:#5598e7;}
   .clinch{font-weight:800;color:var(--wheat);margin-right:4px;} .clinch.e{color:#e08272;}
+  .clinch.proj{font-weight:700;border:1px dashed #8a6a2a;background:#211a0e;padding:0 4px;border-radius:4px;} .clinch.proj.e{border-color:#7a3a30;} /* provisional letter on a live day: dashed gold like a PROJ number (Jose 2026-12-08) */
   .pstate{font-size:.62rem;font-weight:800;letter-spacing:.4px;padding:1px 6px;border-radius:4px;border:1px solid;white-space:nowrap;} .pstate.x{color:var(--sheep);border-color:var(--sheep);} .pstate.in{color:#a9bdd0;border-color:#38424d;} .pstate.hunt{color:#ffd977;border-color:#5a4a12;} .pstate.e{color:#e08272;border-color:var(--brick);}
   .bracket{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:8px;} .bracket .g{background:var(--panel2);border-radius:8px;padding:8px 10px;font-size:.86rem;}
   .bracket .g .t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;} .bracket .g .t b{flex:1;min-width:0;} .bracket .g .t .w{font-weight:800;color:var(--wheat);min-width:40px;text-align:right;}
@@ -1372,7 +1373,9 @@
     if (out.mode==="season" && P && spec.gameMean) (spec.condGames||[]).forEach(gi=>{ const [a,b] = spec.games[gi], gm = spec.gameMean[gi]; if (!gm) return;
       let LA, LB; try { LA = sbLineup(teams[a], "mu"); LB = sbLineup(teams[b], "mu"); } catch(e){ return; }
       const started = LA.slots.concat(LB.slots).some(x=>played(x.p)); if (!started) return;
-      const fin = LA.slots.concat(LB.slots).every(x=>!x.p || liveState(x.p)==="final");
+      // A slot holding a man with no game this week (left in on his bye, or without an NFL team) scores 0 and is done — without this
+      // the matchup never read as final and the exact letters waited for ESPN's Tuesday stamp (Aubrey/Allgeier/Williams/Pickens on W14 byes, 2026-12-08).
+      const fin = LA.slots.concat(LB.slots).every(x=>!x.p || liveState(x.p)==="final" || (!x.p.game && (x.p.onBye || x.p.noTeam)));
       gL[a]++; gL[b]++; pfL[a] += gm[0]; pfL[b] += gm[1]; paL[a] += gm[1]; paL[b] += gm[0];
       const res = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; if (res==="H") wL[a]++; else if (res==="A") wL[b]++; else { wL[a] += .5; wL[b] += .5; }
       liveOf[a] = { opp: teams[b], pf: gm[0], pa: gm[1], res: res==="T" ? "T" : res==="H" ? "W" : "L", final: fin };
@@ -1381,14 +1384,22 @@
     out.live = Object.keys(liveOf).length > 0;
     // Clinch letters, scenarios and clinch-with-N count this week's FINAL matchups as finished games (Jose 2026-12-07); games still on the clock stay enumerated.
     const ex = out.mode==="season" ? playoffExact(spec, decided) : null;
+    // Provisional letters on a live game day (Jose 2026-12-08 'when matchups go live, statuses should update as well' — Monday W13 the z/x/e
+    // for PapasCabezas / Knight Moves / SACK OF WHEAT hinged on five Cowboys/Seahawks still to play Monday night, so the exact letters were
+    // rightly blank until ~11 PM): the letter a team would hold if EVERY game this week ended at its live projected result — the same
+    // assumption as the "If the projections hold" bracket. Exact letters stay exact; the provisional one prints as a dashed gold letter,
+    // like a PROJ number, and turns solid when the games are final.
+    let exH = null;
+    if (out.mode==="season" && out.live && spec.gameMean){ const dh = {}; let allH = true; (spec.condGames||[]).forEach(gi=>{ const gm = spec.gameMean[gi]; if (!gm){ allH = false; return; } dh[gi] = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; }); if (allH) exH = playoffExact(spec, dh); }
+    const letterOf = e => e ? (e.one ? "*" : e.bye ? "z" : e.clinched ? "x" : e.eliminated ? "e" : "") : "";
     const order = simSeedOrder(T, wL, gL, pfL);
     const liveStreak = (s, lv) => { if (!lv) return s; const m = /^([WLT])(\d+)$/.exec(s||""); if (lv.res==="T") return "T1"; return m && m[1]===lv.res ? lv.res+(Number(m[2])+1) : lv.res+"1"; };
     const remaining = i => HIST.schedule.filter(r=>r.w>cw && r.w<=reg && (r.home===teams[i] || r.away===teams[i])).sort((a,b)=>a.w-b.w).map(r=>({ w: r.w, opp: r.home===teams[i] ? r.away : r.home }));
     out.rows = order.map((i,k)=>{ const e = ex && ex.per[i]; const t = teams[i];
-      const letters = e ? (e.one ? "*" : e.bye ? "z" : e.clinched ? "x" : e.eliminated ? "e" : "") : "";
+      const letters = letterOf(e), lh = exH ? letterOf(exH.per[i]) : "", lettersHold = lh && lh!==letters ? lh : "";
       const state = e ? (e.clinched ? "clinched" : e.eliminated ? "out" : k<P0 ? "in" : "hunt") : (k<P0 ? "in" : "hunt");
       const need = e ? (e.clinched ? "" : e.eliminated ? "" : e.clinchWins!=null ? (e.clinchWins===0 ? "" : "clinches with "+e.clinchWins+" more win"+(e.clinchWins===1?"":"s")) : (e.needWins!=null && e.left ? "needs "+e.needWins+" of "+e.left+" + help" : "needs help")) : "";
-      return { seed: k+1, team: t, me: t===R.me, letters, state, need, wins: wL[i], games: gL[i], rec: recOf(wL[i], gL[i]), pct: gL[i] ? wL[i]/gL[i] : 0,
+      return { seed: k+1, team: t, me: t===R.me, letters, lettersHold, state, need, wins: wL[i], games: gL[i], rec: recOf(wL[i], gL[i]), pct: gL[i] ? wL[i]/gL[i] : 0,
         pf: pfL[i], pa: paL[i], streak: liveStreak(streakOf(t), liveOf[i]), live: liveOf[i] || null, left: remaining(i), poff: base.playoff[i], bye: base.bye ? base.bye[i] : null, title: base.champ[i], winOut: base.winOut ? base.winOut[i] : null,
         clinchWins: e ? e.clinchWins : null, needWins: e ? e.needWins : null }; });
     // if the playoffs started today: higher seed hosts, byes for the top seeds (NFL: 1 seed; here (1<<rounds) − P0 of them)
@@ -1485,12 +1496,12 @@
       const sect = (title, rows, cls) => { if (!rows.length) return "";
         let s = "<h3 style='margin:10px 0 4px;font-size:.9rem'><span class='pstate "+cls+"'>"+title+"</span></h3><div class='tbl'><div class='gp'><div class='hrow'><span>#</span><span>Team</span><span class='num'>W-L</span><span class='num' title='win percentage'>PCT</span><span class='num' title='points for (sat weeks excluded)'>PF</span><span class='num' title='points against'>PA</span><span class='num' title='net points'>NET</span><span title='streak'>STRK</span><span title='remaining regular-season schedule'>Left</span><span title='playoff odds'>In</span><span class='num' title='first-round bye odds'>Bye</span><span class='num' title='title odds'>Title</span></div>";
         rows.forEach(r=>{ const net = r.pf - r.pa;
-          s += "<div class='row grid"+(r.me?" me":"")+(r.seed===V.P0 && cls!=="e" ? " cut" : "")+"'><span class='pseed'>"+r.seed+"</span><b class='c'>"+(r.letters ? "<span class='clinch"+(r.letters==="e"?" e":"")+"'>"+r.letters+"</span>" : "")+nm(r.team)+(r.live ? "<div class='muted' style='font-size:.7rem;font-weight:500'><span class='"+(r.live.final ? "pts-final" : "live")+"'>"+(r.live.final ? "W"+V.week+" final" : "● W"+V.week+" live")+"</span> "+(r.live.res==="W" ? (r.live.final ? "won" : "leading") : r.live.res==="L" ? (r.live.final ? "lost" : "trailing") : "tied")+" "+r.live.pf.toFixed(1)+"–"+r.live.pa.toFixed(1)+" vs "+esc(r.live.opp)+"</div>" : "")+(r.need ? "<div class='muted' style='font-size:.7rem;font-weight:500'>"+esc(r.need)+"</div>" : "")+"</b>"
+          s += "<div class='row grid"+(r.me?" me":"")+(r.seed===V.P0 && cls!=="e" ? " cut" : "")+"'><span class='pseed'>"+r.seed+"</span><b class='c'>"+(r.letters ? "<span class='clinch"+(r.letters==="e"?" e":"")+"'>"+r.letters+"</span>" : "")+(r.lettersHold ? "<span class='clinch proj"+(r.lettersHold==="e"?" e":"")+"' title='If today&#39;s numbers hold'>"+r.lettersHold+"</span>" : "")+nm(r.team)+(r.live ? "<div class='muted' style='font-size:.7rem;font-weight:500'><span class='"+(r.live.final ? "pts-final" : "live")+"'>"+(r.live.final ? "W"+V.week+" final" : "● W"+V.week+" live")+"</span> "+(r.live.res==="W" ? (r.live.final ? "won" : "leading") : r.live.res==="L" ? (r.live.final ? "lost" : "trailing") : "tied")+" "+r.live.pf.toFixed(1)+"–"+r.live.pa.toFixed(1)+" vs "+esc(r.live.opp)+"</div>" : "")+(r.need ? "<div class='muted' style='font-size:.7rem;font-weight:500'>"+esc(r.need)+"</div>" : "")+"</b>"
             +"<span class='c num'>"+r.rec+"</span><span class='c num'>"+(r.pct).toFixed(3).replace(/^0/,"")+"</span><span class='c num'>"+Math.round(r.pf).toLocaleString()+"</span><span class='c num'>"+Math.round(r.pa).toLocaleString()+"</span><span class='c num'>"+(net>=0?"+":"")+Math.round(net)+"</span><span class='c'>"+r.streak+"</span>"
             +"<span class='c' style='white-space:normal'>"+(r.left.length ? r.left.map(x=>"W"+x.w+" "+(x.opp ? esc(x.opp) : "sits")).join(" · ") : "done")+"</span>"
             +"<span class='pbar'><span class='bar'><i style='width:"+Math.round(r.poff*100)+"%'></i></span>"+P(r.poff)+"</span><span class='c num'>"+(r.state==="out" ? "–" : P(r.bye))+"</span><span class='c num'>"+(r.state==="out" ? "–" : P(r.title))+"</span></div>"; });
         return s+"</div></div>"; };
-      h += "<div class='panel'><h2>Standings</h2>"+(V.live ? "<div class='muted' style='margin-bottom:4px'>Live: W-L, PF, PA and streak include this week's games in progress (points so far + rest of the projection). x/z/*/e and clinch-with-N are exact over finished games, this week's finals included.</div>" : "")+sect("Clinched", V.rows.filter(r=>r.state==="clinched"), "x")+sect("In today", V.rows.filter(r=>r.state==="in"), "in")+sect("In the hunt", V.rows.filter(r=>r.state==="hunt"), "hunt")+sect("Eliminated", V.rows.filter(r=>r.state==="out"), "e")+"</div>";
+      h += "<div class='panel'><h2>Standings</h2>"+(V.live ? "<div class='muted' style='margin-bottom:4px'>Live: W-L, PF, PA and streak include this week's games in progress (points so far + rest of the projection). x/z/*/e and clinch-with-N are exact over finished games, this week's finals included. A dashed letter is where a team stands if today's numbers hold.</div>" : "")+sect("Clinched", V.rows.filter(r=>r.state==="clinched"), "x")+sect("In today", V.rows.filter(r=>r.state==="in"), "in")+sect("In the hunt", V.rows.filter(r=>r.state==="hunt"), "hunt")+sect("Eliminated", V.rows.filter(r=>r.state==="out"), "e")+"</div>";
       // this week
       if (V.games.length){ h += "<div class='panel'><h2>This week (W"+V.week+")</h2><div class='muted'>Win odds from the lineup projections · playoff odds with a win / with a loss</div>";
         V.games.forEach(g=>{ const pa = g.pHome==null ? "–" : Math.round(g.pHome*100)+"%", pb = g.pHome==null ? "–" : Math.round((1-g.pHome)*100)+"%";
