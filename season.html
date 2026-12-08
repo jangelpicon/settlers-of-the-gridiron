@@ -2638,7 +2638,7 @@
         let line = "🤕 <b>"+esc(p.name)+"</b> "+esc(p.injLive)+" · "+pct+"%"+(p.injNote?" · "+esc(p.injNote.split(" · ")[0]):"")+(p.game && p.game.kick ? " · kicks "+esc(kickText(p.game)) : "")
           + " · If he sits: "+(hole ? "<b>"+hole.slot+" empty — 0 pts</b>" : stepIn ? "<b>"+esc(stepIn.name)+"</b> steps in"+(stepIn.mu!=null?" ("+stepIn.mu.toFixed(1)+")":"") : "lineup unchanged");
         if (!fills.length){ ctx.push(line+" · "+(hole || !stepIn ? "nothing on the wire would start in his place" : "nothing on the wire beats "+esc(stepIn.name)+" by enough ("+STREAM_BAR.toFixed(0)+"+ points) — no move")); return; }
-        holeRows.push({ why: "if "+esc(p.name)+" sits", when: "this week", kick: true, ctxIndex: ctx.length, base: rest, minGain: hole ? 0.05 : STREAM_BAR, cands: fills.map(x=>({ f:x.f, score:(x.gain!=null?x.gain:0), note:(x.gain!=null?"+"+x.gain.toFixed(1)+" if he sits":"only if he sits")+" · bench if he plays" })) });
+        holeRows.push({ why: "if "+esc(p.name)+" sits", when: "this week", kick: true, ctxIndex: ctx.length, base: rest, who: p.n, minGain: hole ? 0.05 : STREAM_BAR, cands: fills.map(x=>({ f:x.f, score:(x.gain!=null?x.gain:0), note:(x.gain!=null?"+"+x.gain.toFixed(1)+" if he sits":"only if he sits")+" · bench if he plays" })) });
         ctx.push(line);
       });
     }
@@ -2683,6 +2683,10 @@
     let ladder = bench.slice(); const holeAdds = new Set();
     let freeLeft = openSpots(me); // an empty slot or the IR move: the first hole row that asked for it claims with no drop
     holeRows.forEach(r=>{
+      // An "if he sits" row is moot when the man himself is already a row's drop: Goedert (Q, at TE while McBride sat W14) was
+      // Priority 1's drop for Kincaid, yet Priorities 2–4 still rented a TE "if Goedert sits" by dropping Cam Ward — entered top to
+      // bottom, ESPN would have run both and spent the W15 QB for nothing (2026-12-08). The context line says why there is no row.
+      if (r.who){ const o = holeRows.find(o=>o!==r && o.drop && o.drop.n===r.who); if (o){ r.dead = true; ctx[r.ctxIndex] += " · <b>no cover row</b> — he is the drop on the "+o.why+" claim above, so there is no \"if he sits\" left to cover"; return; } }
       const pc = pickChain(r.cands, c => c.score, c => batchAt(c.f)); r.cands = pc.chain; r.other = pc.other;
       const f0 = r.cands[0].f, tw = r.when==="this week" && !!P;
       if (r.free && freeLeft>0){ r.drop = null; freeLeft--; r.cands.concat(r.other).forEach(c=>holeAdds.add(c.f.n)); return; }

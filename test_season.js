@@ -365,6 +365,16 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(SC.every(s => ["K","DST"].includes(s.pos) && (s.drop == null || s.drop.pos === s.pos)), "weekly stream claims are K/DST only and swap straight for your own (" + SC.map(s => s.pos + ":" + s.add.name).join(", ") + ")");
   assert(!SC.length || (/weekly (K|DST)/.test(wtxt2) && SC.every(s => rx(s.add.name).test(wtxt2))), "weekly K/DST streams appear on the claim sheet, tagged weekly, so the order is never empty when there's a stream to make");
   // ---- K/DST streaming: rest-of-season aware, backup chain, full-roster drop (2026-10-13 Broncos/Mevis lessons) ----
+  // ---- an "if he sits" row never covers a man another row already drops (Goedert/Kincaid/Ward, 2026-12-08) — every team ----
+  { const save = T.getRosters(); let checked = 0, moot = 0;
+    Object.keys(save.teams).forEach(t => { T.setTeamParam("team=" + encodeURIComponent(t)); const LS = T.lastSheet(); checked++;
+      const bad = LS.holeRows.filter(r => r.who && LS.holeRows.some(o => o !== r && o.drop && o.drop.n === r.who));
+      if (bad.length) moot++;
+      assert(!bad.length, t + ": no \"if he sits\" row for a man another claim already drops (" + bad.map(r => r.why).join(", ") + ")");
+      const wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
+      assert(!/no cover row/.test(wt) || /he is the drop on the .* claim above/.test(wt), t + ": a skipped cover row is explained on its context line"); });
+    console.log("  moot if-he-sits rows found on " + moot + " of " + checked + " teams (must be 0)");
+    T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me)); }
   console.log("== K/DST streaming rule ==");
   const SS = T.weeklyStreamStatus();
   assert(SS.length === 2 && SS.every(st => ["DST","K"].includes(st.pos) && ["ok","fill","swap","hold"].includes(st.verdict) && typeof st.reason === "string" && st.reason.length > 0), "every K/DST slot gets a verdict with a plain-language reason (" + SS.map(st => st.pos + ":" + st.verdict).join(", ") + ")");
@@ -561,7 +571,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
         assert(pc.chain.map(c => c.n).join(">") === "pcthu" && pc.other.map(c => c.n).join() === "pcwed", "a later-batch man who is 3+ better is worth waiting for; the earlier name is a different plan (" + pc.chain.map(c => c.n).join(">") + " | " + pc.other.map(c => c.n).join() + ")");
         espnPool.waivers = pool0; }
     }
-    assert(rows.every(r => { const m = wtxt2.indexOf("Priority " + r[0]); if (m < 0) return false; const seg = wtxt2.slice(m, wtxt2.indexOf("Priority " + (r[0]+1)) > 0 ? wtxt2.indexOf("Priority " + (r[0]+1)) : m + 400); return rx(r[1]).test(seg) && rx(r[2]).test(seg); }), "claim sheet renders every row as 'Priority N · add X · drop Y' in exact order, backups included (" + rows.map(r => r[0] + ":" + r[1] + "/" + r[2]).join(", ") + ")");
+    // anchor on the row form inside the sheet ("Priority N · ➕"), never the context lines' "see Priority N" above it (2026-12-08: a
+    // one-row sheet left the 400-char window on the context lines and the check went red for a correct page)
+    const sheetOnly = wtxt2.slice(Math.max(0, wtxt2.indexOf("Your claim sheet")));
+    assert(rows.every(r => { const m = sheetOnly.indexOf("Priority " + r[0] + " · ➕"); if (m < 0) return false; const nx = sheetOnly.indexOf("Priority " + (r[0]+1) + " · ➕"); const seg = sheetOnly.slice(m, nx > 0 ? nx : m + 600); return rx(r[1]).test(seg) && rx(r[2]).test(seg); }), "claim sheet renders every row as 'Priority N · add X · drop Y' in exact order, backups included (" + rows.map(r => r[0] + ":" + r[1] + "/" + r[2]).join(", ") + ")");
     assert(WS.sugg.every(s => !s.chain || !s.chain.worth || /backup for Priority/.test(wtxt2)), "a worth-it deeper drop becomes its own backup claim row, ESPN-style");
   }
   const meTEbest = me.filter(p => p.pos === "TE").sort((a, b) => (vr(a) || 420) - (vr(b) || 420))[0];
