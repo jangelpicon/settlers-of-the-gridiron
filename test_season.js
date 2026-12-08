@@ -375,6 +375,23 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(!/no cover row/.test(wt) || /he is the drop on the .* claim above/.test(wt), t + ": a skipped cover row is explained on its context line"); });
     console.log("  moot if-he-sits rows found on " + moot + " of " + checked + " teams (must be 0)");
     T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me)); }
+  // ---- live refresh carries next week's projections (2026-12-08: live page had no espnNext/sleeperNext → one-game lens blind) ----
+  console.log("== Live fetch: next-week merge ==");
+  { const out = { players: { a: { name: "A", pos: "WR", team: "X", espn: 10, sleeper: 9 }, b: { name: "B", pos: "RB", team: "Y", espn: 8 } }, sources: { espn: 2, sleeper: 1, games: 1 } };
+    const mk = (n, e, s) => { const o = {}; for (let i = 0; i < n; i++) o["p" + i] = { name: "P" + i, pos: "WR", team: "Z", espn: e ? i : null, sleeper: s ? i : null }; return o; };
+    const thin = { players: Object.assign({ a: { name: "A", pos: "WR", team: "X", espn: 11, sleeper: 12 } }, mk(50, true, true)) };
+    T.mergeNextWeek(JSON.parse(JSON.stringify(out)), thin, 15);
+    const o1 = T.mergeNextWeek(JSON.parse(JSON.stringify(out)), thin, 15);
+    assert(o1.players.a.espnNext == null && o1.nextWeek == null, "a thin next-week feed (< 200) is ignored, like the snapshot script");
+    const full = { players: Object.assign({ a: { name: "A", pos: "WR", team: "X", espn: 11, sleeper: 12 }, c: { name: "C", pos: "TE", team: "W", espn: 5, sleeper: null } }, mk(250, true, true)) };
+    const o2 = T.mergeNextWeek(JSON.parse(JSON.stringify(out)), full, 15);
+    assert(o2.players.a.espnNext === 11 && o2.players.a.sleeperNext === 12 && o2.players.a.espn === 10, "next-week numbers land as espnNext/sleeperNext and this week's stay");
+    assert(o2.players.b.espnNext == null && o2.players.b.espn === 8, "a man missing from next week's feed keeps this week's numbers and gets no Next");
+    assert(o2.players.c && o2.players.c.espnNext === 5 && o2.players.c.espn == null, "a man only in next week's feed is added with Next fields only");
+    assert(o2.nextWeek === 15 && o2.sources.espnNext >= 200 && o2.sources.sleeperNext >= 200, "nextWeek and the Next source counts are stamped");
+    const onlyS = { players: Object.assign({ a: { name: "A", pos: "WR", team: "X", espn: 11, sleeper: 12 } }, mk(250, false, true)) };
+    const o3 = T.mergeNextWeek(JSON.parse(JSON.stringify(out)), onlyS, 15);
+    assert(o3.players.a.sleeperNext === 12 && o3.players.a.espnNext == null && o3.sources.espnNext === 0, "one thin source is dropped on its own, the other still lands"); }
   console.log("== K/DST streaming rule ==");
   const SS = T.weeklyStreamStatus();
   assert(SS.length === 2 && SS.every(st => ["DST","K"].includes(st.pos) && ["ok","fill","swap","hold"].includes(st.verdict) && typeof st.reason === "string" && st.reason.length > 0), "every K/DST slot gets a verdict with a plain-language reason (" + SS.map(st => st.pos + ":" + st.verdict).join(", ") + ")");
@@ -2253,7 +2270,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       assert(LS.sugg.every(s => s.free || (s.starts && s.drop && s.add[key] != null && (s.add[key] - (s.displaced && byName(s.displaced) && byName(s.displaced)[key] != null ? byName(s.displaced)[key] : 0)) >= T.STREAM_TIE - 1e-9)), t + ": every claim starts W" + ow + " and beats the man it pushes out by more than a coin flip (" + LS.sugg.map(s => s.add.name + " " + s.add[key] + " over " + (s.displaced || "empty") + ", drop " + (s.drop ? s.drop.name : "none")).join(", ") + ")");
       const wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
       assert(/One game left/.test(wt) && new RegExp("W" + ow + " projection").test(wt), t + ": the lens line says one game left and names the week");
-      assert(!/projected season points|season pts\)/.test(wt.slice(wt.indexOf("Your claim sheet"))), t + ": no claim row sells season points to a one-game team"); });
+      assert(!/projected season points|season pts\)/.test(wt.slice(wt.indexOf("Your claim sheet"))), t + ": no claim row sells season points to a one-game team");
+      // the all-free-agents table is that week's list: adds first, then that week's projection high to low (Jose 2026-12-08)
+      const all = T.lastAll(), ord = { add:0, marginal:1, split:1, rental:2, pass:3, none:4 }, v = x => x.fa[key] != null ? x.fa[key] : -1;
+      assert(all.length > 20 && all.every((x, i) => i === 0 || ord[all[i-1].verdict.key] < ord[x.verdict.key] || (ord[all[i-1].verdict.key] === ord[x.verdict.key] && v(all[i-1]) >= v(x))), t + ": all-free-agents table sorted adds first, then W" + ow + " projection high to low (" + all.slice(0, 4).map(x => x.fa.name + " " + v(x)).join(", ") + ")");
+      assert(new RegExp("All free agents \\(W" + ow + ", your last game\\)").test(wt), t + ": the table is labelled as that week's list"); });
     console.log("  one-game teams this snapshot: " + oneTeams);
     T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me));
     T.inject(season, rosters, exclusions, tradeLog, unlockedProjections); }
