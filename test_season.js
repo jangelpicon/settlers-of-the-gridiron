@@ -358,7 +358,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     T.setRosters(save); T.setTeamParam("team=" + encodeURIComponent(rosters.me)); }
   assert(paid.concat(WS.marginal).filter(s => s.add.pos !== "QB").every(s => rightDrop(s.add, s.drop)), "every claim names the scarcity-aware top of the drop order (or the out-valued starter it replaces) — the ladder explains multi-add drops");
   const wtxt2 = d.getElementById("tab-waivers").textContent;
-  assert(/Your drop order/.test(wtxt2) && ((WS.sugg.length || SC.length) ? /Your claim sheet — enter exactly this in ESPN/.test(wtxt2) : /Nothing on the wire is a clear season-long upgrade/.test(wtxt2)), "waiver tab shows the drop order plus the claim sheet (or the empty-wire note when there are no season-long OR weekly K/DST moves)");
+  // Hole rows (an out starter, "if he sits", next week's byes) are claim-sheet rows too — Parker Washington out → three TE rentals
+  // made a sheet with zero season-long claims and zero K/DST streams (2026-12-08). The rendered sheet (lastSheet) is the oracle.
+  const LSH = T.lastSheet();
+  assert(/Your drop order/.test(wtxt2) && ((LSH.sugg.length || SC.length || LSH.holeRows.length) ? /Your claim sheet — enter exactly this in ESPN/.test(wtxt2) : /Nothing on the wire is a clear season-long upgrade/.test(wtxt2)), "waiver tab shows the drop order plus the claim sheet (or the empty-wire note when there are no season-long, hole, OR weekly K/DST moves)");
   assert(SC.every(s => ["K","DST"].includes(s.pos) && (s.drop == null || s.drop.pos === s.pos)), "weekly stream claims are K/DST only and swap straight for your own (" + SC.map(s => s.pos + ":" + s.add.name).join(", ") + ")");
   assert(!SC.length || (/weekly (K|DST)/.test(wtxt2) && SC.every(s => rx(s.add.name).test(wtxt2))), "weekly K/DST streams appear on the claim sheet, tagged weekly, so the order is never empty when there's a stream to make");
   // ---- K/DST streaming: rest-of-season aware, backup chain, full-roster drop (2026-10-13 Broncos/Mevis lessons) ----
@@ -1370,8 +1373,14 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(Math.abs(champSum - 1) < 1e-9 && Math.abs(poSum - settings.playoffTeamCount) < 1e-9, "every simulated season crowns exactly one champion and seeds exactly " + settings.playoffTeamCount + " playoff teams");
   assert(L2.spec.games.length > 0 && L2.spec.games.every(g => g[2] >= histReal.currentWeek && g[2] <= settings.regularSeasonWeeks), "remaining schedule = undecided weeks " + histReal.currentWeek + "–" + settings.regularSeasonWeeks + " only (" + L2.spec.games.length + " games)");
   const lev = L2.leverage;
-  assert(!lev || (lev.champIfWin >= lev.champIfLoss && lev.pWin > 0 && lev.pWin < 1), "this week's leverage: title % if I win ≥ title % if I lose");
-
+  // Paired estimate (2026-12-08): a win can lower title odds only by noise or by a small opponent-shuffle effect (who the 1 and 2
+  // seeds draw); with a bye locked the true stake is ~0 and the old split-sample oracle flipped sign on noise two days running.
+  // A stake below zero is legitimate only when the bye is settled either way (the win just moves me to the other half of a fixed
+  // bracket — ur done W14 2026-12-08, −0.8 pp: the 1 seed's half drew the league's top scorer at 6-6). If the bye rides on the
+  // game, a win can never significantly hurt.
+  const byeSettled = lev && Math.abs(lev.byeIfWin - lev.byeIfLoss) < 0.02;
+  assert(!lev || (lev.paired && lev.se != null && lev.se < 0.01 && lev.pWin > 0 && lev.pWin < 1 && lev.byeIfWin >= lev.byeIfLoss - 0.01 && (byeSettled || lev.champIfWin >= lev.champIfLoss - 2.5 * lev.se)), "this week's leverage (paired same-draw estimate" + (lev ? ", " + ((lev.champIfWin - lev.champIfLoss) * 100).toFixed(2) + " pp ± " + (lev.se * 100).toFixed(2) + ", bye " + (lev.byeIfLoss * 100).toFixed(0) + "% → " + (lev.byeIfWin * 100).toFixed(0) + "%" : "") + "): a win never lowers bye odds, and lowers title odds only when the bye is settled either way");
+  assert(!lev || T.simLeverage() === 0 || Math.abs(lev.champIfWin - lev.champIfLoss) >= 2 * lev.se, "the page calls a stake inside 2 SE of zero exactly zero (no title pricing on noise)");
   // --- seeding against a known standings fixture: ESPN's own playoffSeed + pointsFor after week 4 ---
   // (frozen from ESPN mTeam 2026-10-06; sat-week scores are NOT in ESPN's points-for — The Brady Bunch
   //  out-seeds ur done on points at 1-2 only if the 77.0 / 119.22 sat-week scores are excluded)
@@ -1385,6 +1394,13 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const pcut = settings.playoffTeamCount;
   assert(LF.spec.games.length === 0 && Object.entries(LF.byTeam).every(([t, x]) => x.playoff === (ESPN_W4[t].seed <= pcut ? 1 : 0)), "no games left → the top-" + pcut + " seeds make the bracket with certainty, the rest never do");
   T.setHistory(histReal);
+  { // positive control: W4 still to play, ur done 1-2 — the bracket spot rides on the game, so the stake must be clearly positive
+    const fx4 = FX_ROWS.map(r => r.w === 4 && r.away ? Object.assign({}, r, { winner: "UNDECIDED", hp: 0, ap: 0 }) : r);
+    T.setHistory({ currentWeek: 4, standings: {}, schedule: fx4 });
+    const L4 = T.leagueSim(), lv4 = L4 && L4.leverage;
+    assert(lv4 && lv4.paired && lv4.champIfWin - lv4.champIfLoss > 4 * lv4.se && T.simLeverage() > 0, "fixture W4 live: a 1-2 team's title odds rise clearly with a win (" + (lv4 ? ((lv4.champIfWin - lv4.champIfLoss) * 100).toFixed(1) + " pp ± " + (lv4.se * 100).toFixed(2) : "no leverage") + ")");
+    T.setHistory(histReal);
+  }
   // bracket structure: 5 teams, 3 rounds, no reseed → round 1 is 4v5 only; then 1 v W(4/5), 2 v 3; final
   const calls = []; const score = (t, r) => { calls.push([t, r]); return 100 - t; }; // team index = seed-1 → better seed scores more
   const champ5 = T.simPlayoffs([0, 1, 2, 3, 4], 3, false, score);
@@ -1466,6 +1482,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const leg = d.getElementById("legend").textContent;
   assert(/Title %/.test(leg) && /Roster talent \(ROS\)/.test(leg) && /never ranks teams on its own/.test(leg) && !/the power ranking/.test(leg), "glossary defines title %, scoring rate, roster talent (as an input, not a ranking)");
   const ssTxt = d.getElementById("tab-lineup").textContent;
+  // "+0.0 pp" is a zero stake (bye locked), not a gain — only a nonzero title move with the opposite sign of the win-odds move is wrong
+  assert(!/swap = title \+(?!0\.0 pp)\d[^(]*\(win odds −/.test(ssTxt) && !/swap = title −(?!0\.0 pp)\d[^(]*\(win odds \+/.test(ssTxt), "no start/sit swap is priced as a title gain for lowering win odds (or a loss for raising them)");
   if (T.simLeverage() != null && T.currentOpponent() && T.currentOpponent().opp) assert(/Title stakes/.test(ssTxt) && /swap = title|variance play/.test(ssTxt), "start/sit calls priced in title odds via this week's win odds × leverage");
   const wb = T.waiverBoard().filter(b => b.drop && !["K","DST"].includes(b.fa.pos));
   assert(wb.length && wb.every(b => typeof b.verdict.dChamp === "number"), "waiver board carries a Δ title % on every season-long add/drop");
@@ -1701,7 +1719,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     const pjQ = JSON.parse(JSON.stringify(projections));
     const sQ = JSON.parse(JSON.stringify(season));
     T.inject(sQ, rosters, exclusions, tradeLog, pjQ, espnPool, matchups, histReal);
-    const first = T.waiverSuggestions().sugg[0];
+    // The sheet's season-long rows come from the ladder LEFT after the hole rows spend their drops (Concepcion went to the
+    // Kincaid row 2026-12-08), so the full-ladder export can list a man (Josh Downs) the page never draws. Judge the rendered
+    // sheet: its first season-long add, else its first hole-row candidate (hole rows print the live designation too).
+    const sheetAdd = () => { const LS = T.lastSheet(); return LS.sugg[0] ? LS.sugg[0].add : (LS.holeRows[0] ? LS.holeRows[0].cands[0].f : null); };
+    const target = sheetAdd(); const first = target ? { add: target } : null;
     if (first){
       const n = first.add.n;
       sQ.injuries[n] = { code: "O", note: "stale weekly file" };                 // weekly file says OUT
@@ -1710,8 +1732,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       // the SMALLEST element holding the row, not the first in document order (that was the whole tab, whose text also carries
       // other players' legitimate ", OUT" labels — Maye on 2026-11-20 — and tripped the negative check; oracle bug, not a page bug)
       // any priority number: hole rows (W14 TE hole while McBride is on bye, 2026-12-01) take Priority 1–3 and the swap row is Priority 4
-      const row = [...d.querySelectorAll("#tab-waivers .suggest, #tab-waivers .row, #tab-waivers div")].map(x => x.textContent).filter(x => /Priority \d+/.test(x) && rx(first.add.name).test(x)).sort((a, b) => a.length - b.length)[0] || "";
-      const stillListed = T.waiverSuggestions().sugg.some(x => x.add.n === n);
+      // the row whose ADD is this man — a backup row's fold also names him ("fires only if Dalton Kincaid is taken", 2026-12-08) and
+      // used to win the shortest-element pick, so the check judged Waller's add half for Kincaid's label
+      const row = [...d.querySelectorAll("#tab-waivers .suggest")].map(x => x.textContent.replace(/\s+/g, " ")).filter(x => new RegExp("Priority \\d+ · ➕ Add " + rx(first.add.name).source).test(x)).sort((a, b) => a.length - b.length)[0] || "";
+      const LS2 = T.lastSheet(), stillListed = LS2.sugg.some(x => x.add.n === n) || LS2.holeRows.some(r => r.cands.some(c => c.f.n === n));
       if (stillListed){
         // judge the ADD half only — the drop half legitimately prints its own OUT label (Maye, 2026-11-20)
         const addHalf = row.replace(/\s+/g, " ").split(/➖/)[0];

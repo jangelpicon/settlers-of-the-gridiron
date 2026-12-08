@@ -1241,7 +1241,9 @@
   //   points-for excludes sat weeks), games: [[a,b,week]], playoffTeams, rounds, roundLengths[], reseed,
   //   track: { team, game } | null }. Z: Float64Array of N*K standard normals (K = simWidth(spec)).
   function simWidth(spec){ return spec.teams.length*(1 + spec.rounds) + 2*spec.games.length; }
-  function simRun(spec, Z, N, shift){
+  // force: { game, team, win } — pin the tracked game's result in every run by swapping the two sampled scores when the natural
+  // draw disagrees (same Z everywhere else). champRec: Int8Array(N) gets each run's champion index (−1 none) for paired statistics.
+  function simRun(spec, Z, N, shift, force, champRec){
     const T = spec.teams.length, G = spec.games.length, Rd = spec.rounds, K = simWidth(spec), base = T + 2*G;
     const mu = spec.mu.map((m,i)=>m + (shift && shift[i] ? shift[i] : 0));
     const champ = new Float64Array(T), poff = new Float64Array(T), seedSum = new Float64Array(T);
@@ -1261,7 +1263,8 @@
         const a = spec.games[g][0], b = spec.games[g][1];
         const ma = gm && gm[g] ? gm[g][0] : theta[a], mb = gm && gm[g] ? gm[g][1] : theta[b];
         const da = gs && gs[g] ? gs[g][0] : spec.sigma[a], db = gs && gs[g] ? gs[g][1] : spec.sigma[b]; // live-shrunk spread this week
-        const sa = ma + da*Z[o+T+2*g], sb = mb + db*Z[o+T+2*g+1];
+        let sa = ma + da*Z[o+T+2*g], sb = mb + db*Z[o+T+2*g+1];
+        if (force && g===force.game){ const fw = force.team===a ? sa>sb : sb>sa; if (fw!==force.win){ const t = sa; sa = sb; sb = t; } }
         pf[a] += sa; pf[b] += sb; gp[a]++; gp[b]++;
         if (sa>sb){ wins[a]++; gw[b] = 0; gres[g] = 1; } else if (sb>sa){ wins[b]++; gw[a] = 0; gres[g] = 0; } else { wins[a] += .5; wins[b] += .5; gw[a] = gw[b] = 0; gres[g] = 0; }
         if (tr && g===tr.game) myWon = (tr.team===a) ? sa>sb : sb>sa;
@@ -1272,6 +1275,7 @@
       seeds.forEach((t,k)=>{ poff[t]++; if (k<byesN) byeC[t]++; });
       const c = simPlayoffs(seeds, Rd, spec.reseed, (t,r)=>{ const L = spec.roundLengths[r]||1; return L*theta[t] + Math.sqrt(L)*spec.sigma[t]*Z[o+base+t*Rd+r]; });
       if (c>=0) champ[c]++;
+      if (champRec) champRec[s] = c;
       if (tr && myWon!=null){ if (myWon){ trWin++; if (c===tr.team) trWinChamp++; } else if (c===tr.team) trLossChamp++; }
       for (let q=0;q<cg.length;q++){ const cx = cond[q]; if (gres[cg[q]]){ cx.hw++; seeds.forEach(t=>{ cx.poffH[t]++; }); } else { cx.aw++; seeds.forEach(t=>{ cx.poffA[t]++; }); } }
       for (let i=0;i<T;i++) if (gw[i]){ winOutN[i]++; if (seeds.includes(i)) winOut[i]++; }
@@ -1585,11 +1589,28 @@
       if (ok && okS) spec.gameSd = games.map((g,i)=> spec.gameMean[i] ? [cws[teams[g[0]]], cws[teams[g[1]]]] : null); }
     const Z = simNormals(SIM_SEED, SIM_N*simWidth(spec));
     const base = simRun(spec, Z, SIM_N, null);
+    // This week's title leverage, PAIRED (2026-12-08): the split-sample estimate (title % among the runs I won vs the runs I lost)
+    // carries ~±1 pp of noise at N=10k. With ur done's first-round bye locked at 100% the true stake was ~0 and the page printed
+    // "this win = −1.4 pp title odds" — a negative stake also flips the title pricing of every start/sit swap. Instead: rerun the
+    // same draws with this week's game pinned to a win, then to a loss; the difference moves only where the result changed, and
+    // its standard error comes from the per-run paired differences so simLeverage() can call an insignificant stake zero.
+    let leverage = base.track || null;
+    if (track && base.track){
+      const cw = new Int8Array(SIM_N), cl = new Int8Array(SIM_N);
+      const rw = simRun(spec, Z, SIM_N, null, { game: track.game, team: track.team, win: true }, cw);
+      const rl = simRun(spec, Z, SIM_N, null, { game: track.game, team: track.team, win: false }, cl);
+      let nw = 0, nl = 0, s1 = 0, s2 = 0;
+      for (let i=0;i<SIM_N;i++){ const dw = cw[i]===track.team ? 1 : 0, dl = cl[i]===track.team ? 1 : 0; nw += dw; nl += dl; const dd = dw - dl; s1 += dd; s2 += dd*dd; }
+      const m = s1/SIM_N, se = Math.sqrt(Math.max(0, s2/SIM_N - m*m)/SIM_N);
+      // A stake below zero is real, not noise, when the bye is settled either way: the win only moves the team onto the other half of a
+      // fixed (non-reseeded) bracket — ur done W14 2026-12-08: bye locked, the 1 seed's half drew the league's top scorer at 6-6.
+      leverage = { pWin: base.track.pWin, champIfWin: nw/SIM_N, champIfLoss: nl/SIM_N, se, paired: true, byeIfWin: rw.bye[track.team], byeIfLoss: rl.bye[track.team] };
+    }
     const byTeam = {};
     teams.forEach((t,i)=>{ byTeam[t] = { ...model.teams[t], talent: talent[t], champ: base.champ[i], playoff: base.playoff[i], seed: base.seed[i],
       wins: w0[i], gamesPlayed: g0[i], pf: pf0[i], gamesLeft: games.filter(g=>g[0]===i||g[1]===i).length }; });
     const tbKnown = !st.playoffSeedingRule || st.playoffSeedingRule==="TOTAL_POINTS_SCORED";
-    return { model, spec, Z, base, byTeam, leverage: base.track || null, tbKnown, divisionsIgnored: (st.divisions||[]).length>1 };
+    return { model, spec, Z, base, byTeam, leverage, tbKnown, divisionsIgnored: (st.divisions||[]).length>1 };
   }
   // Δ title % for MY team when team rates shift by talent changes: dS = {team: Δstrength}. Same draws as the
   // baseline, so the difference is the move's effect, not resampling noise. A roster move changes the
@@ -1622,7 +1643,8 @@
   // A start/sit call that moves this week's win odds by Δp moves the title by ≈ leverage × Δp.
   function simLeverage(){
     const L = leagueSim(); if (!L || !L.leverage || L.leverage.champIfWin==null || L.leverage.champIfLoss==null) return null;
-    return L.leverage.champIfWin - L.leverage.champIfLoss;
+    const dlt = L.leverage.champIfWin - L.leverage.champIfLoss;
+    return (L.leverage.se!=null && Math.abs(dlt) < 2*L.leverage.se) ? 0 : dlt; // within 2 SE of zero = no stake on this game (seed/bye already settled)
   }
   function pct1(p){ return p==null ? "–" : (p*100 >= 99.95 ? "100" : p*100 < 0.05 && p>0 ? "<0.1" : (Math.round(p*1000)/10).toFixed(1))+"%"; }
   function pp(d){ return d==null ? "–" : (d>=0?"+":"−")+(Math.abs(d)*100).toFixed(1)+" pp"; }
@@ -1743,7 +1765,8 @@
     if (lev!=null && cur && cur.opp && R.teams[cur.opp]){
       const th = setLineup(teamOf(cur.opp), "mu").slots;
       const sum = (ss,f)=>ss.reduce((t,x)=>t+(x.p?f(x.p):0),0);
-      ctx = { lev, myMu: sum(slots,effPts), myVar: sum(slots,p=>effSd(p)**2), opMu: sum(th,effPts), opVar: sum(th,p=>effSd(p)**2) };
+      // lev floored at 0: a negative stake (bracket-half effect, bye locked) must never price a swap that LOWERS win odds as a title gain
+      ctx = { lev: Math.max(0, lev), myMu: sum(slots,effPts), myVar: sum(slots,p=>effSd(p)**2), opMu: sum(th,effPts), opVar: sum(th,p=>effSd(p)**2) };
       ctx.pw = simWinProb(ctx.myMu, ctx.myVar, ctx.opMu, ctx.opVar);
     }
     const out = [];
@@ -1781,8 +1804,9 @@
       const anyLive = slots.some(x=>liveState(x.p));
       h += "<div class='muted' style='margin-top:8px'>"+(anyLive?"Live total: ":"Projected total for this lineup: ")+"<b>"+total.toFixed(1)+"</b>"+(anyLive?" · pre-game proj "+slots.reduce((t,x)=>t+(x.p&&x.p.mu!=null?x.p.mu:0),0).toFixed(1):"")+"</div>";
       const dec = decisions(me, slots, bench);
-      const levNow = simLeverage();
-      h += "<h3>Start/sit calls</h3><div class='muted' style='margin-bottom:6px'>Odds the bench man outscores the starter · under 35% hold · 35–55% coin flip · over 55% already swapped in."+(levNow!=null?" <b>Title stakes:</b> this win = "+pp(levNow)+" title odds.":"")+"</div>"; // swaps are priced in title odds via win-odds change, not raw points
+      const levNow = simLeverage(), LV = levNow!=null ? (leagueSim()||{}).leverage : null;
+      const levNote = levNow!=null && levNow<0 && LV ? " ("+(LV.byeIfWin>=0.99 && LV.byeIfLoss>=0.99 ? "bye locked either way" : "bye "+pct1(LV.byeIfLoss)+" → "+pct1(LV.byeIfWin))+" · a win only changes which half of the bracket you draw) · swaps below are priced on win odds, never on losing" : "";
+      h += "<h3>Start/sit calls</h3><div class='muted' style='margin-bottom:6px'>Odds the bench man outscores the starter · under 35% hold · 35–55% coin flip · over 55% already swapped in."+(levNow!=null?" <b>Title stakes:</b> this win = "+pp(levNow)+" title odds"+levNote+".":"")+"</div>"; // swaps are priced in title odds via win-odds change, not raw points
       if (!dec.length) h += "<div class='muted'>No bench player is close to a starter.</div>";
       else h += "<div class='tbl'><div class='gd'><div class='hrow'><span title='Chance the bench player outscores the starter'>Odds</span><span>Bench player (proj ± swing)</span><span>Starter he'd replace (proj ± swing)</span><span></span><span>Verdict</span></div>";
       dec.forEach(d=>{
@@ -2736,7 +2760,7 @@
         if (s.qbChain && s.qbChain.other.length) h += "<div style='margin:-2px 0 8px'><span class='muted'>Earlier batch, not backups: "+s.qbChain.other.slice(0,3).map(x=>"<b>"+esc(x.add.name)+"</b>").join(", ")+(s.qbChain.other.length>3?" +"+(s.qbChain.other.length-3)+" more":"")+" ("+esc(claimWhen(s.qbChain.other[0].add).short||claimWhen(s.qbChain.other[0].add).text)+")</span>"+fold("why", "A claim on one of them runs BEFORE Priority "+s.pri+"'s and would spend "+esc(s.drop.name)+" first, so the better claim fails. One plan per spot: file Priority "+s.pri+"; if he is taken, these will have cleared waivers and are instant adds.")+"</div>";
         if (s.chain && s.chain.worth){
           pri++;
-          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop "+player(s.chain.drop,true)+timingHtml(s.add,false)+" <span class='tag good'>backup for Priority "+(pri-1)+"</span>"+fold("why", "Fires when "+esc(s.drop.name)+" is already gone; still +"+s.chain.verdict.rosDelta+" ROS spots"+(s.chain.samePos?" · straight "+s.chain.drop.pos+"-for-"+s.chain.drop.pos+" swap":""))+"</div>";
+          h += "<div class='suggest'><b>Priority "+pri+"</b> · ➕ Add "+player(s.add)+" &nbsp;➖ Drop "+player(s.chain.drop,true)+timingHtml(s.add,false)+" <span class='tag good'>backup for Priority "+(pri-1)+"</span>"+fold("why", "Fires when "+esc(s.drop.name)+" is already gone; still +"+s.chain.verdict.rosDelta+" ROS spots"+(s.chain.samePos?" · straight "+s.chain.drop.pos+"-for-"+s.chain.drop.pos+" swap":"")+byeFitLine(s.add, NV))+"</div>"; // every claim row prints its bye fit, backups too (Caleb Douglas backup row, SACK OF WHEAT 2026-12-08)
         }
       });
       // Weekly K/DST streams, after the season-long claims. Shows this-week projection (or rank) instead of ROS.
