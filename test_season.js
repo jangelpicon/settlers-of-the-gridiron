@@ -887,7 +887,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(meSlots.length === 9, "sync_league.py now records every actual ESPN lineup slot (9 starters found)");
   // The real snapshot (games kicked) drives the locked-mirror render; restored to pre-lock after.
   T.inject(season, rosters, exclusions, tradeLog, projections);
-  const anyLocked = rosters.teams[rosters.me].map(T.info).some(p => p.locked);
+  // Only a locked player in a lineup/bench slot pins the lineup; an IR-slot holder is outside it (2026-12-11: Drake Maye on IR, NE played Thursday).
+  const anyLocked = rosters.teams[rosters.me].map(T.info).some(p => p.locked && p.slot && p.slot !== "IR");
+  if (!anyLocked) assert(!/locked players are shown where your ESPN lineup actually has them/.test(d.getElementById("tab-lineup").textContent), "lineup header stays in plain optimizer mode while no lineup-slot player is locked");
   if (anyLocked) {
     const lineupTxt = d.getElementById("tab-lineup").textContent;
     assert(/locked players are shown where your ESPN lineup actually has them/.test(lineupTxt), "lineup header explains the locked-mirror mode once games kick");
