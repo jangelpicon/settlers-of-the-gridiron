@@ -1428,9 +1428,13 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   T.setHistory(histReal);
   { // positive control: W4 still to play, ur done 1-2 — the bracket spot rides on the game, so the stake must be clearly positive
     const fx4 = FX_ROWS.map(r => r.w === 4 && r.away ? Object.assign({}, r, { winner: "UNDECIDED", hp: 0, ap: 0 }) : r);
+    // Pre-kickoff projections (2026-12-14): the fixture's "current week" games score from the live week's lineups, so on a Monday
+    // with every game final (spread 0) W4 was decided in every run, ur done's spot no longer rode on it and the control read −0.7 pp.
+    T.inject(season, rosters, exclusions, tradeLog, unlockedProjections, null, matchups, histReal);
     T.setHistory({ currentWeek: 4, standings: {}, schedule: fx4 });
     const L4 = T.leagueSim(), lv4 = L4 && L4.leverage;
     assert(lv4 && lv4.paired && lv4.champIfWin - lv4.champIfLoss > 4 * lv4.se && T.simLeverage() > 0, "fixture W4 live: a 1-2 team's title odds rise clearly with a win (" + (lv4 ? ((lv4.champIfWin - lv4.champIfLoss) * 100).toFixed(1) + " pp ± " + (lv4.se * 100).toFixed(2) : "no leverage") + ")");
+    T.inject(season, rosters, exclusions, tradeLog, projections, null, matchups, histReal);
     T.setHistory(histReal);
   }
   // bracket structure: 5 teams, 3 rounds, no reseed → round 1 is 4v5 only; then 1 v W(4/5), 2 v 3; final
@@ -1993,8 +1997,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     const lifted = datedBefore.filter(x=>x.q.horizon.healthy && x.q.horizon.healthy.used);
     assert(lifted.every(x=>x.q.horizon.healthy.rank < x.q.horizon.from), "a healthy rate is only used when its rank beats the number the lens started from (" + lifted.map(x=>x.q.name+" healthy #"+x.q.horizon.healthy.rank+" vs #"+x.q.horizon.from+" → #"+x.q.rosEff).join(", ") + ")");
     const sm = q => q.sched ? q.sched.mult : 1;
-    assert(dated.filter(x=>!(x.q.horizon.healthy && x.q.horizon.healthy.used)).every(x=>x.q.horizon.f===0 ? x.q.rosEff===420 : Math.abs((420 - x.q.rosEff) - (420 - x.q.horizon.from) * sm(x.q)) <= 1), "without a better healthy rate FP's number stands (× his slate grade; floor only for a return after the final week)");
-    assert(lifted.every(x=>{ const h = x.q.horizon; return Math.abs((420 - x.q.rosEff) - (420 - h.healthy.rank) * h.f * sm(x.q)) <= 1; }), "a lifted player's value = healthy value × share of the weighted weeks he plays × his slate grade");
+    // The page clamps the valued rank to #1..#420 (2026-12-14 Gibbs: FP #1 × slate 1.01 = "#−3", page shows #1), so the oracle does too.
+    const clampRank = v => Math.min(420, Math.max(1, Math.round(420 - v)));
+    assert(dated.filter(x=>!(x.q.horizon.healthy && x.q.horizon.healthy.used)).every(x=>x.q.horizon.f===0 ? x.q.rosEff===420 : Math.abs(x.q.rosEff - clampRank((420 - x.q.horizon.from) * sm(x.q))) <= 1), "without a better healthy rate FP's number stands (× his slate grade; floor only for a return after the final week)");
+    assert(lifted.every(x=>{ const h = x.q.horizon; return Math.abs(x.q.rosEff - clampRank((420 - h.healthy.rank) * h.f * sm(x.q))) <= 1; }), "a lifted player's value = healthy value × share of the weighted weeks he plays × his slate grade");
     const withRate = dated.find(x=>x.q.horizon.healthy);
     if (withRate){ const h = withRate.q.horizon.healthy; assert(h.n >= T.LENS_FORM_N && h.rate>0 && h.posRank>=1 && h.rank>=1, "healthy rate needs " + T.LENS_FORM_N + "+ games (" + withRate.q.name + ": " + h.rate + "/g over " + h.n + " = " + withRate.q.pos + h.posRank + " → #" + h.rank + ")"); }
     else console.log("  (no dated player with a healthy-rate sample in this snapshot)");
