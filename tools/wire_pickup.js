@@ -98,7 +98,7 @@ async function espnPost(url, cookie, body) {
   return { status: r.status, body: j };
 }
 function cookiesFor(profile) {
-  const out = execFileSync("openclaw", ["browser", "cookies", "--json"].concat(profile ? ["--browser-profile", profile] : []), { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60000 });
+  const out = execFileSync("openclaw", ["browser", "cookies", "--json"].concat(profile ? ["--browser-profile", profile] : []), { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
   const j = JSON.parse(out.slice(out.indexOf("{")));
   const c = {}; (j.cookies || []).forEach(x => { if ((x.name === "espn_s2" || x.name === "SWID") && /espn/.test(x.domain)) c[x.name] = x.value; });
   if (!c.espn_s2 || !c.SWID) throw new Error(`no ESPN login in browser profile ${profile || "default"} (espn_s2/SWID missing)`);
