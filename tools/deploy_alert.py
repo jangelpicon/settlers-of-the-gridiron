@@ -168,7 +168,12 @@ def main():
     note = run.get("note") or ""
     msg = [f"⚠️ **Fantasy dashboard did NOT update.** The refresh that started {fmt(started)} failed at step `{stage}` (exit {run.get('exit')}){(': ' + note) if note else ''}. The live page still shows the last good data: <{LIVE}>"]
     if stage == "test_gate":
+        # 2026-12-15: a red (must-check failure or suite crash, page NOT deployed) now kicks the same auto-fix as a yellow.
+        # Until today only yellows did, so the W15 red sat unfixed for 6 hours ("why wasn't this proactively fixed").
         fails = failing_checks()
+        kicked = kick_autofix()
+        msg.append("Sheldon's auto-fix is running now; a 🟢 follow-up lands here once the gate is green and the page is redeployed." if kicked
+                   else "Auto-fix could not be started (see logs/deploy_alert.err); Sheldon to triage by hand.")
         if fails:
             msg.append("Failing checks:")
             msg += ["• " + f_ for f_ in fails]
