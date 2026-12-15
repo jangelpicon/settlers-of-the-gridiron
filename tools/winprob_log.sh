@@ -36,3 +36,6 @@ git commit -q -m "Win-prob log $(date '+%Y-%m-%dT%H:%M%z')" -- data/winprob_log.
 git pull -q --rebase --autostash origin main >> logs/winprob_log.out 2>&1 || { log "pull --rebase FAILED"; git rebase --abort 2>/dev/null; exit 30; }
 git push -q origin HEAD:main >> logs/winprob_log.out 2>&1 || { log "push FAILED"; exit 30; }
 log "pushed $(git rev-parse --short HEAD)"
+# 12/13 blank-page glitch: the edge served index/season.html as 0 bytes over gzip after a good push. Probe the new build
+# and kick a rebuild if blank; never fails this run (its own log + Discord alert).
+tools/check_pages_html.sh "$(git rev-parse HEAD)" || log "pages check rc=$? (see logs/pages_check.log)"

@@ -181,7 +181,9 @@ for i in $(seq 1 "$POLL_TRIES"); do
   LS="$(curl -fsS "$LIVE_BASE/data/season.json?v=$RANDOM$RANDOM" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)"
   LP="$(curl -fsS "$LIVE_BASE/data/projections.json?v=$RANDOM$RANDOM" 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("generated",""))' 2>/dev/null || true)"
   log "poll $i/$POLL_TRIES: live season='$LS' projections='$LP'"
-  if [ "$LS" = "$STAMP" ] && [ "$LP" = "$PSTAMP" ]; then LIVE="yes"; STAGE="done"; log "LIVE: Pages serves the new stamps"; exit 0; fi
+  if [ "$LS" = "$STAMP" ] && [ "$LP" = "$PSTAMP" ]; then LIVE="yes"; STAGE="done"; log "LIVE: Pages serves the new stamps"
+    # stamps live ≠ page renders: 12/13 the edge served the HTML as 0 bytes over gzip. Never flips this run's result.
+    tools/check_pages_html.sh || log "pages check rc=$? (see logs/pages_check.log)"; exit 0; fi
 done
 LIVE="stale"; NOTE="Pages still serving season='$LS' after $((POLL_TRIES*POLL_SLEEP))s"
 log "STALE: $NOTE"

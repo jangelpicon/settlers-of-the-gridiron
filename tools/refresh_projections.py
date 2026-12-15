@@ -146,7 +146,9 @@ def main():
     print(f"week {week}: espn {len(e)}, sleeper {len(s)}, games {len(games)}, merged {len(players)}; next week {nxt}: espn {len(en)}, sleeper {len(sn)} -> data/projections.json ({out['generated']})")
     # opponent-adjusted matchup data rides every projections refresh (Tue + Sun crons); non-fatal —
     # season.html degrades to consensus-only when data/matchups.json is stale or missing
-    import subprocess
+    import subprocess, os
+    if os.environ.get("FFL_SKIP_MATCHUPS"):   # wire_pickup.sh (every 15 min on game days): injury flags + projections only, matchups are the deploy's job
+        print("matchups: skipped (FFL_SKIP_MATCHUPS)"); return
     r = subprocess.run([sys.executable, str(HERE / "tools" / "refresh_matchups.py")], timeout=600)
     if r.returncode != 0:
         print("WARN: refresh_matchups failed — dashboard will run consensus-only on stale matchup data")

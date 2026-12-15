@@ -245,3 +245,7 @@ points; falls back to consensus ranks if no projections are available.
 Trades tab: open proposals show give/get ROS ranks + this-week projections, your gain, their side,
 acceptance odds, EV, days waiting, a summary line, and an **All declined** button. Declines logged in the repo
 (`tools/trade_log.py`) now raise that team's floor too (their-side number is recomputed from current rosters).
+
+## Automatic wire pickups (2026-12-13)
+
+`tools/wire_pickup.sh` → `tools/wire_pickup.js --execute` runs the Waivers tab's claim sheet for real, before kickoffs, with no approval step (Jose 2026-12-13: "early, automatic, Saturday if needed"). Order per team: confirmed-out hole rows → K/DST stream → season-long adds → one-week rentals that crack this week's lineup at the 3.0 bar net of the drop. Guards: instant free agents only, unlocked add and drop, never IR-slot holders / hurt-keeps / lineup holes, 2 moves per team per run, 3 per day; lineup re-set only after a pickup. Cookies come live from the managed OpenClaw Chrome profiles (default = ur done, `sack` = SACK OF WHEAT). Dry run: `NODE_PATH=./node_modules node tools/wire_pickup.js [--json] [--pretend-unlocked] [--team "ur done"]`; replay a saved data dir with `FFL_DATA_DIR=...`. Crons: Sat+Sun every 15 min 7:02–18:47 CT, Thu+Mon 16:02–18:47 CT, Sunday 10:34 heartbeat line. Logs: `logs/wire_pickup.log`, `logs/wire_pickup.runs.log`, `logs/wire_pickup_state.json`.
