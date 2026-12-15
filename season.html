@@ -2421,7 +2421,9 @@
   }
   function waiverBoard(me, bench, fa){
     const free = freeAddSet(me, bench, fa);
-    return fa.map(f=>{ const imp = ["K","DST","QB"].includes(f.pos) ? null : lineupImpact(me, f);
+    // 2026-12-15 (SACK OF WHEAT W15, Richardson 19.2 vs Dak 18.3 read "pass — doesn't start W15"): with one game left the QB
+    // verdict is that week's lineup too, so a QB gets the same would-he-start check as everyone else; K/DST keep their own rule.
+    return fa.map(f=>{ const imp = ["K","DST"].includes(f.pos) || (f.pos==="QB" && oneGameWeek()==null) ? null : lineupImpact(me, f);
       if (free.has(f.n)){ const verdict = freeVerdict(me, bench, f, imp); const d = waiverChamp(me, f, null, true); if (d!=null) verdict.dChamp = d; return { fa:f, drop:null, verdict }; }
       const drop = dropCandidate(bench, me, f, imp); const verdict = dropVerdict(f, drop, imp);
       if (drop && !["K","DST"].includes(f.pos)){ const d = waiverChamp(me, f, drop, true); if (d!=null) verdict.dChamp = d; }

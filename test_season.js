@@ -2128,6 +2128,37 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     }
   }
 
+  // ======================= One game left: wire QBs get the week's would-he-start verdict =======================
+  // 2026-12-15 (SACK OF WHEAT W15): Anthony Richardson 19.2 vs Dak 18.3 read "pass — doesn't start W15" on the all-free-agents
+  // board because QBs were handed no lineup impact (that was right for the rest-of-season rule, which swaps QB for QB by rank,
+  // but the one-game verdict needs it). League-wide: for every team down to one game, a wire QB who out-projects that team's
+  // best active QB by the coin-flip bar reads ADD over him; inside the bar reads coin flip; below him never reads ADD.
+  console.log("== One game left: wire QBs get the week's would-he-start verdict ==");
+  {
+    T.setSettings(settings); T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
+    const oneGame = Object.keys(rosters.teams).filter(t => { T.setTeamParam("team=" + encodeURIComponent(t)); return T.oneGameWeek(t) != null; });
+    if (!oneGame.length) console.log("  (no team down to one game in this snapshot — not reproducible)");
+    const bad = { add: [], flip: [], under: [] }; let rows = 0, adds = 0;
+    oneGame.forEach(t => {
+      T.setTeamParam("team=" + encodeURIComponent(t));
+      const ow = T.oneGameWeek(t), key = ow === season.week ? "mu" : "muNext";
+      const tm = T.getRosters().teams[t].map(T.info);
+      const best = tm.filter(p => p.pos === "QB" && !(p.ir || p.slot === "IR") && p[key] != null).sort((a, b) => b[key] - a[key])[0] || null;
+      const wire = T.freeAgents().filter(f => f.pos === "QB" && f[key] != null && !T.undraftable(f));
+      T.waiverBoard(wire).forEach(b => { rows++; const g = best ? b.fa[key] - best[key] : b.fa[key], v = b.verdict.text, tag = t + ": " + b.fa.name + " " + b.fa[key] + " vs " + (best ? best.name + " " + best[key] : "empty QB") + " → " + v;
+        if (g >= T.STREAM_TIE) { adds++; if (!(/^ADD: starts W\d+ over /.test(v) && (!best || v.includes(best.name)))) bad.add.push(tag); }
+        else if (g > 0) { if (!/coin flip/.test(v) || /doesn't start/.test(v)) bad.flip.push(tag); }
+        else if (/^ADD/.test(v)) bad.under.push(tag); });
+    });
+    T.setTeamParam("team=" + encodeURIComponent(rosters.me));
+    if (oneGame.length) {
+      assert(rows > 0, "fixture: wire QBs on the board for " + oneGame.join("/") + " (" + rows + ")");
+      assert(bad.add.length === 0, "a wire QB who beats the team's best QB by " + T.STREAM_TIE + "+ reads ADD over him, never 'doesn't start' (" + adds + " such QBs across " + oneGame.length + " one-game team(s)" + (bad.add.length ? "; first wrong: " + bad.add[0] : "") + ")");
+      assert(bad.flip.length === 0, "a wire QB inside the coin-flip bar reads coin flip, not 'doesn't start'" + (bad.flip.length ? " (" + bad.flip[0] + ")" : ""));
+      assert(bad.under.length === 0, "a wire QB below the team's best QB never reads ADD" + (bad.under.length ? " (" + bad.under[0] + ")" : ""));
+    }
+  }
+
   // ======================= Next-week projections drive the next-week lineup =======================
   console.log("== Next-week lineup ==");
   {
