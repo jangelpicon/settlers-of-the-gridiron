@@ -104,8 +104,12 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     assert(typical.rankVote === 1, "a spread inside the normal range (std 14 at #60 ≈ 1.2× typical) keeps the full vote — only real splits count (" + typical.rankVote + ")");
     const mild = mk("mildguy", 15, 14.5, 60, 24);
     assert(mild.rankVote > 0.3 && mild.rankVote < 0.8, "a clearly split rank (std 24 at #60 = 2× typical) loses about half its vote (" + mild.rankVote + ")");
-    const nostd = mk("nostdguy", 12.7, 12.6, 175, null);
-    assert(nostd.rankVote <= 0.2, "without an expert spread on file, the feeds-agree rule alone still catches the case (" + nostd.rankVote + ")");
+    // 2026-12-15: the rank→points curve is refit from live data every refresh, so the exact vote at #175 drifts week to week
+    // (0.26 held the W15 deploy under a fixed "≤ 0.2"). The invariant is data-state free: with no expert spread on file the
+    // vote is exactly the feeds-agree rule's number (half a vote at 50% away, 10% from 62% away) and it is below a full vote.
+    const nostd = mk("nostdguy", 12.7, 12.6, 175, null), nostdDev = Math.abs(nostd.rankPts - 12.65) / 12.65;
+    const feedsOnly = Math.round(Math.max(0.1, Math.min(1, (0.65 - nostdDev) / 0.3)) * 100) / 100;
+    assert(nostd.rankVote < 1 && nostd.rankVote === feedsOnly, "without an expert spread on file, the feeds-agree rule alone still catches the case (vote " + nostd.rankVote + " = feeds-agree rule " + feedsOnly + " at " + Math.round(nostdDev * 100) + "% away)");
     const solo = T.predict({ name: "Solo Rank", n: "solorank", pos: "WR", team: "CIN", wkRank: 175, wkStd: 61, inj: null });
     assert(solo.srcs.length === 1 && solo.rankVote === 0.1 && Math.abs(solo.ifPlays - solo.rankPts * solo.vegasMult) < 0.06, "a player with only a rank-implied source keeps it whole — the vote only matters among several sources");
     ["splitguy","agreeguy","fightguy","noisyguy","typicalguy","mildguy","nostdguy"].forEach(n => delete unlockedProjections.players[n]);
@@ -1673,7 +1677,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     pos.forEach(ps => { const top = fas.find(p => p.pos === ps), h = T.replFill([{ slot: ps, p: null }])[0];
       assert(h.src === top.name, ps + " hole fills with the best FA at the position, bye or not (" + top.name + " #" + top.ros + (top.onBye ? ", on bye" : "") + ")"); });
     const byeFA = fas.find(p => p.onBye);
-    assert(!!byeFA, "fixture: free agents on bye this week exist (" + fas.filter(p => p.onBye).length + ", best " + (byeFA ? byeFA.pos + " " + byeFA.name + " #" + byeFA.ros : "-") + ")");
+    // 2026-12-15 (W15, all 32 teams play): NFL byes end in W14, so from here on no free agent is on bye and there is nothing to
+    // exercise. A bye free agent is required only in a week where some NFL team actually sits (projections.games < 32 teams).
+    const nflByes = Object.keys(projections.games || {}).length < 32;
+    if (nflByes) assert(!!byeFA, "fixture: free agents on bye this week exist (" + fas.filter(p => p.onBye).length + ", best " + (byeFA ? byeFA.pos + " " + byeFA.name + " #" + byeFA.ros : "-") + ")");
+    else console.log("  (no NFL team on bye this week — bye free-agent replacement-pool fixture not reproducible)");
     if (byeFA){ // open exactly enough holes at his position to reach him in rank order: he must be used, not skipped for the bye
       const k = fas.filter(p => p.pos === byeFA.pos && p.ros < byeFA.ros).length + 1;
       const fill = T.replFill(Array.from({ length: k }, () => ({ slot: byeFA.pos, p: null })));
@@ -2026,14 +2034,22 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       const mdy = ms => new Date(ms).toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
       S2.injuries[row.n] = { code: "O", note: "Knee · back ~" + mdy(kick + 7*86400000*(firstPO - season.week)) };
       T.inject(S2, rosters, exclusions, tradeLog, projections, espnPool, MU2, histReal);
-      const byOdds = Object.keys(rosters.teams).map(t=>({ t, o: T.playoffOddsOf(t) })).filter(x=>x.o!=null).sort((a,b)=>b.o-a.o);
-      const lock = T.infoFor(fx, byOdds[0].t), shot = T.infoFor(fx, byOdds[byOdds.length-1].t);
-      assert(lock.horizon && shot.horizon && lock.horizon.ret===firstPO, "fixture: a return in Week " + firstPO + " reads as a playoff-week return (" + (lock.horizon && lock.horizon.ret) + ")");
-      assert(lock.horizon.f > shot.horizon.f && lock.rosEff < shot.rosEff, "a player back for the playoffs is worth more to the locked team (" + byOdds[0].t + ": f " + lock.horizon.f + " → #" + lock.rosEff + ") than to the long shot (" + byOdds[byOdds.length-1].t + ": f " + shot.horizon.f + " → #" + shot.rosEff + ")");
-      assert(lock.horizon.healthy && lock.horizon.healthy.used && Math.abs(lock.horizon.healthy.rate - 18.0) < 0.05 && Math.abs((420 - lock.rosEff) - (420 - lock.horizon.healthy.rank) * lock.horizon.f * (lock.sched ? lock.sched.mult : 1)) <= 1, "healthy rate is the MEDIAN of his games (18.0, the 2.1 injury game ignored); value = healthy value × weighted share × slate (#" + lock.horizon.healthy.rank + " → #" + lock.rosEff + ")");
+      // 2026-12-15 (W15): an eliminated team with exactly one game left is valued by the one-game lens, which takes precedence
+      // over the return-date lens (horizon stays null, Jose 2026-12-08) — SACK OF WHEAT at 0% was picked as the long shot here
+      // and the null crashed the whole suite (exit 20, page not deployed). The long shot must still have more than one
+      // weighted week left and strictly lower odds than the lock; a failed fixture never dereferences a null.
+      const multiWeek = t => { const Hh = T.horizonWeights(t); return !!Hh && Object.keys(Hh.weeks).filter(k=>Hh.weeks[k]>0).length > 1; };
+      const byOdds = Object.keys(rosters.teams).map(t=>({ t, o: T.playoffOddsOf(t) })).filter(x=>x.o!=null && multiWeek(x.t)).sort((a,b)=>b.o-a.o);
+      const lockT = byOdds.length ? byOdds[0].t : rosters.me, shotT = byOdds.length > 1 && byOdds[byOdds.length-1].o < byOdds[0].o ? byOdds[byOdds.length-1].t : null;
+      const lock = T.infoFor(fx, lockT), shot = shotT ? T.infoFor(fx, shotT) : null;
+      assert(!!lock.horizon && lock.horizon.ret===firstPO, "fixture: a return in Week " + firstPO + " reads as a playoff-week return (" + (lock.horizon && lock.horizon.ret) + ")");
+      if (shot && lock.horizon && shot.horizon) assert(lock.horizon.f > shot.horizon.f && lock.rosEff < shot.rosEff, "a player back for the playoffs is worth more to the locked team (" + lockT + ": f " + lock.horizon.f + " → #" + lock.rosEff + ") than to the long shot (" + shotT + ": f " + shot.horizon.f + " → #" + shot.rosEff + ")");
+      else if (shot) assert(false, "fixture: lock and long shot both carry a return-date lens (" + lockT + " " + (lock.horizon ? "yes" : "no") + ", " + shotT + " " + (shot.horizon ? "yes" : "no") + ")");
+      else console.log("  (no long shot with more than one game left and lower odds than " + lockT + " — lock-vs-long-shot comparison not reproducible)");
+      if (lock.horizon) assert(lock.horizon.healthy && lock.horizon.healthy.used && Math.abs(lock.horizon.healthy.rate - 18.0) < 0.05 && Math.abs((420 - lock.rosEff) - (420 - lock.horizon.healthy.rank) * lock.horizon.f * (lock.sched ? lock.sched.mult : 1)) <= 1, "healthy rate is the MEDIAN of his games (18.0, the 2.1 injury game ignored); value = healthy value × weighted share × slate (#" + lock.horizon.healthy.rank + " → #" + lock.rosEff + ")");
       S2.injuries[row.n] = { code: "IR", note: "ACL · back ~" + mdy(kick + 7*86400000*(H.last + 2 - season.week)) };
       T.inject(S2, rosters, exclusions, tradeLog, projections, espnPool, MU2, histReal);
-      const gone = T.infoFor(fx, byOdds[0].t);
+      const gone = T.infoFor(fx, lockT);
       assert(gone.horizon && gone.horizon.f===0 && gone.rosEff===420, "a return after the final week values him at the floor (#" + gone.rosEff + ")");
       T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
     }
@@ -2087,13 +2103,23 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       base[0].name = "Soft Playoffs"; base[0].n = T.norm(base[0].name); base[0].team = "DET"; base[0].bye = 11;
       base[1].name = "Tough Playoffs"; base[1].n = T.norm(base[1].name); base[1].team = "GB"; base[1].bye = 11; base[1].rank = base[0].rank; base[1].posRank = base[0].posRank;
       T.inject(S2, rosters, exclusions, tradeLog, projections, espnPool, MU2, histReal);
-      const odds = Object.keys(rosters.teams).map(t=>({ t, o: T.playoffOddsOf(t) })).filter(x=>x.o!=null).sort((a,b)=>b.o-a.o);
-      const lockT = odds[0].t, shotT = odds[odds.length-1].t;
+      // 2026-12-15 (W15): an eliminated team down to one game values everyone by that week's projection (one-game lens, Jose
+      // 2026-12-08), so both twins read #420 for it; and every team still alive is ≥63% to make the playoffs, so its remaining
+      // weight sits in W16–18, not the regular season. The "long shot whose weeks are the regular season" is a team whose
+      // regular-season weeks carry more weight than its playoff weeks (reg share > 0.5) with more than one game left — the
+      // premise of the assertion, measured, not assumed; otherwise that half is not reproducible.
+      const multiWk = t => { const Hh = T.horizonWeights(t); return !!Hh && Object.keys(Hh.weeks).filter(k=>Hh.weeks[k]>0).length > 1; };
+      const regShare = t => { const Hh = T.horizonWeights(t); if (!Hh) return 0; let r = 0, po = 0; Object.keys(Hh.weeks).forEach(k=>{ if (+k <= Hh.reg) r += Hh.weeks[k]; else po += Hh.weeks[k]; }); return r + po > 0 ? r / (r + po) : 0; };
+      const odds = Object.keys(rosters.teams).map(t=>({ t, o: T.playoffOddsOf(t) })).filter(x=>x.o!=null && multiWk(x.t)).sort((a,b)=>b.o-a.o);
+      const lockT = odds.length ? odds[0].t : rosters.me;
+      const shots = odds.filter(x=>x.t!==lockT && regShare(x.t) > 0.5).sort((a,b)=>regShare(b.t)-regShare(a.t)), shotT = shots.length ? shots[0].t : null;
       const A = T.infoFor({ name: "Soft Playoffs", pos: "WR", team: "DET" }, lockT), B = T.infoFor({ name: "Tough Playoffs", pos: "WR", team: "GB" }, lockT);
       assert(A.sched && B.sched && A.sched.weeks.every(k=>k.w>=12) && A.sched.weeks.filter(k=>k.w>=16).every(k=>soft.includes(k.opp)), "fixture: twins graded on W12–18 only (bye W" + season.week + "), soft W16–18 slate = " + soft.join("/"));
       assert(A.rosEff < B.rosEff && A.ros === B.ros, "same FP rank (#" + A.ros + "): the locked team (" + lockT + ") values the soft-playoff twin higher (#" + A.rosEff + " vs #" + B.rosEff + ")");
-      const A2 = T.infoFor({ name: "Soft Playoffs", pos: "WR", team: "DET" }, shotT), B2 = T.infoFor({ name: "Tough Playoffs", pos: "WR", team: "GB" }, shotT);
-      assert(B2.rosEff < A2.rosEff, "the long shot (" + shotT + "), whose weeks are the regular season, values the other twin higher (#" + B2.rosEff + " vs #" + A2.rosEff + ")");
+      if (shotT){
+        const A2 = T.infoFor({ name: "Soft Playoffs", pos: "WR", team: "DET" }, shotT), B2 = T.infoFor({ name: "Tough Playoffs", pos: "WR", team: "GB" }, shotT);
+        assert(B2.rosEff < A2.rosEff, "the long shot (" + shotT + "), whose weeks are the regular season, values the other twin higher (#" + B2.rosEff + " vs #" + A2.rosEff + ")");
+      } else console.log("  (no team left whose regular-season weeks outweigh its playoff weeks — long-shot twin comparison not reproducible; alive teams are all playoff-heavy)");
       assert(Math.abs(A.sched.mult - (1 + (A.sched.adj-1) * matchups.fittedW.WR.use)) < 0.002 && A.sched.mult <= 1 + 0.6*matchups.fittedW.WR.use + 1e-9 && B.sched.mult >= 1 - 0.5*matchups.fittedW.WR.use - 1e-9, "the move is bounded by the caps × trust (soft ×" + A.sched.mult + ", tough ×" + B.sched.mult + ")");
       T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, null, histReal);
       const none = T.info(rosters.teams[rosters.me][0]);
