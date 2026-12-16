@@ -84,6 +84,16 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(qs.every(p => Math.abs(p.mu - p.ifPlays) <= 0.11 && p.pPlay === 0.75 && p.pMult === 1), "Questionable players keep their full if-he-plays number and are only flagged (Jose 2026-11-26: the feeds already price the tag)" + (qs.length ? " (" + qs.map(p => p.name).join(", ") + ")" : " (none Q this week)"));
   const ds = me.filter(p => p.injLive === "D");
   assert(ds.every(p => Math.abs(p.mu - Math.round(0.25 * p.ifPlays * 10) / 10) <= 0.11 && p.floor === 0), "Doubtful players are still cut to 25% with a zero floor" + (ds.length ? " (" + ds.map(p => p.name).join(", ") + ")" : " (none D this week)"));
+  // ---- Stale Sleeper designation (2026-12-15, Swift): ESPN live ACT + off ESPN's injury report, Sleeper still O → Questionable ----
+  { const mkI = (n, injE, injS, inj) => { unlockedProjections.players[n] = { name: n, pos: "RB", team: "CHI", espn: 14.2, sleeper: 13.5, injE, injS, injNote: "Knee" }; T.inject(season, rosters, exclusions, tradeLog, unlockedProjections);
+      return T.predict({ name: n, n, pos: "RB", team: "CHI", wkRank: 20, inj: inj || null }); };
+    const cleared = mkI("clearedguy", "ACT", "O", null);
+    assert(cleared.injLive === "Q" && cleared.pPlay === 0.75 && cleared.pMult === 1 && cleared.mu > 10 && /ESPN cleared him/.test(cleared.injNote), "ESPN active + off ESPN's injury report while Sleeper still says Out reads Questionable on full projection, flagged (" + cleared.injLive + " " + cleared.pPlay + " mu " + cleared.mu + " · " + cleared.injNote + ")");
+    const stillOut = mkI("stilloutguy", "ACT", "O", { code: "O", note: "Knee · back ~12/27" });
+    assert(stillOut.injLive === "O" && stillOut.pPlay === 0, "ESPN active in the feed but still Out on ESPN's own injury report stays Out (" + stillOut.injLive + ")");
+    const bothOut = mkI("bothoutguy", "O", "O", null), espnQ = mkI("espnqguy", "Q", "O", null), sleeperQ = mkI("sleeperqguy", "ACT", "Q", null);
+    assert(bothOut.injLive === "O" && espnQ.injLive === "O" && sleeperQ.injLive === "Q", "worst-of still rules when ESPN itself flags him or Sleeper says only Questionable (" + bothOut.injLive + "/" + espnQ.injLive + "/" + sleeperQ.injLive + ")");
+    ["clearedguy","stilloutguy","bothoutguy","espnqguy","sleeperqguy"].forEach(n => delete unlockedProjections.players[n]); T.inject(season, rosters, exclusions, tradeLog, unlockedProjections); }
   const fake = T.predict({ name: "Nobody Real", n: "nobodyreal", pos: "WR", team: "CIN", wkRank: 5, inj: null });
   assert(fake.rankPts != null && fake.srcs.length === 1 && fake.mu > 10, "a player missing from both projection feeds still gets a rank-implied number from his consensus rank (" + fake.mu + ")");
   assert(T.rankPts("FLEX", 1) > T.rankPts("FLEX", 40) && T.rankPts("FLEX", 40) > T.rankPts("FLEX", 120), "rank→points curve is monotone (better rank, more points)");

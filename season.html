@@ -635,9 +635,16 @@
     const codes = []; if (q && q.injE) codes.push(q.injE); if (q && q.injS) codes.push(q.injS);
     if (!codes.length && p.inj) codes.push(p.inj.code);
     p.injLive = codes.length ? codes.sort((a,b)=>(INJ_RANK[b]||0)-(INJ_RANK[a]||0))[0] : "ACT";
+    // 2026-12-15 (Swift, knee): ESPN cleared him Tuesday evening (live ACT, off ESPN's injury report) while Sleeper still carried
+    // last week's "Out" — Sleeper's injury_status lags the week flip. Worst-of read him 0 points / 0% to play and the Waivers tab
+    // stopped counting him as an RB. When ESPN says active AND its injury report no longer lists him, a stale Sleeper O/D reads
+    // as Questionable: full projection, 75% to play, flagged — never silently active (the feeds disagree), never silently out.
+    p.injStale = false;
+    if (q && q.injE==="ACT" && !p.inj && /^(O|D)$/.test(q.injS||"")){ p.injLive = "Q"; p.injStale = true; }
     { // live body part from the feeds, plus the injury file's expected return ("back ~11/8") when the live note lacks one
       const live = (q && q.injNote) || "", file = (p.inj && p.inj.note) || "", back = /back ~\d{1,2}\/\d{1,2}/.exec(file);
-      p.injNote = live ? (back && !/back ~/.test(live) && p.injLive!=="ACT" ? live+" · "+back[0] : live) : file; }
+      p.injNote = live ? (back && !/back ~/.test(live) && p.injLive!=="ACT" ? live+" · "+back[0] : live) : file;
+      if (p.injStale) p.injNote = (p.injNote ? p.injNote+" · " : "")+"ESPN cleared him, Sleeper still says "+(q.injS==="O"?"out":"doubtful"); }
     p.pPlay = PPLAY[p.injLive]!=null ? PPLAY[p.injLive] : 1;
     p.pMult = PMULT[p.injLive]!=null ? PMULT[p.injLive] : 1;
     if (p.onBye) p.pPlay = p.pMult = 0;
