@@ -10,8 +10,9 @@ rows = []
 for t in rep["teams"]:
     rows.append(f"<h2>{html.escape(t['name'])}<span>team {t['teamId']} · {len(t['afterNamed'])} pending</span></h2>")
     if not t["afterNamed"]: rows.append("<div class='none'>no pending claims</div>")
-    order = [r.get("post", {}).get("id") for r in t.get("rows", [])]          # submission order = the sheet's priority order
-    listed = sorted(t["afterNamed"], key=lambda c: order.index(c["id"]) if c["id"] in order else 999)
+    # plan order = the sheet's priority order; match by add+drop names (rows already pending from an earlier run carry no post id)
+    order = [(r["add"], r["drop"]) for r in t.get("rows", [])]
+    listed = sorted(t["afterNamed"], key=lambda c: order.index((c["add"], c["drop"])) if (c["add"], c["drop"]) in order else 999)
     for i, c in enumerate(listed, 1):
         ok = c["status"] == "PENDING"
         rows.append(f"<div class='row {'ok' if ok else 'bad'}'><div class='n'>{i}</div><div class='b'><div class='l'><b>＋ {html.escape(c['add'])}</b></div><div class='l'>－ {html.escape(c['drop'])}</div><div class='m'>{html.escape(c['status'])} · processes {ct(c['processDate'])}</div></div></div>")
