@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-16",
- "source": "ESPN league 882823976 sync 2026-12-16 02:00 CST",
+ "updated": "2026-12-17",
+ "source": "ESPN league 882823976 sync 2026-12-17 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -38,7 +38,7 @@
     "pos": "WR",
     "team": "NYJ",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Bhayshul Tuten",
@@ -95,7 +95,7 @@
     "pos": "WR",
     "team": "BUF",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Jason Sanders",
@@ -125,14 +125,14 @@
     "pos": "RB",
     "team": "NYJ",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "RB"
    },
    {
     "name": "Kyren Williams",
     "pos": "RB",
     "team": "LAR",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Dak Prescott",
@@ -156,13 +156,6 @@
     "slot": "BN"
    },
    {
-    "name": "Trevor Lawrence",
-    "pos": "QB",
-    "team": "JAX",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Luther Burden III",
     "pos": "WR",
     "team": "CHI",
@@ -177,18 +170,11 @@
     "slot": "RB"
    },
    {
-    "name": "Jordyn Tyson",
-    "pos": "WR",
-    "team": "NO",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Kyle Pitts Sr.",
     "pos": "TE",
     "team": "ATL",
     "irOk": true,
-    "slot": "TE"
+    "slot": "BN"
    },
    {
     "name": "Green Bay Packers",
@@ -198,16 +184,30 @@
     "slot": "DST"
    },
    {
-    "name": "Drew Stevens",
+    "name": "Jalen Coker",
+    "pos": "WR",
+    "team": "CAR",
+    "irOk": true,
+    "slot": "FLEX"
+   },
+   {
+    "name": "Tyler Higbee",
+    "pos": "TE",
+    "team": "LAR",
+    "irOk": true,
+    "slot": "TE"
+   },
+   {
+    "name": "Brandon McManus",
     "pos": "K",
-    "team": "WAS",
+    "team": "LAR",
     "irOk": true,
     "slot": "K"
    },
    {
-    "name": "Geno Smith",
+    "name": "Bo Nix",
     "pos": "QB",
-    "team": "NYJ",
+    "team": "DEN",
     "irOk": true,
     "slot": "QB"
    }
@@ -275,7 +275,7 @@
     "pos": "DST",
     "team": "MIN",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    },
    {
     "name": "Tony Pollard",
@@ -311,6 +311,13 @@
     "team": "WAS",
     "irOk": true,
     "slot": "BN"
+   },
+   {
+    "name": "San Francisco 49ers",
+    "pos": "DST",
+    "team": "SF",
+    "irOk": true,
+    "slot": "DST"
    }
   ],
   "Unnecessary Sanctions": [
@@ -690,6 +697,20 @@
     "team": "CHI",
     "irOk": true,
     "slot": "BN"
+   },
+   {
+    "name": "Cade Otton",
+    "pos": "TE",
+    "team": "TB",
+    "irOk": true,
+    "slot": "TE"
+   },
+   {
+    "name": "Pat Bryant",
+    "pos": "WR",
+    "team": "DEN",
+    "irOk": true,
+    "slot": "BN"
    }
   ],
   "ur done": [
@@ -705,7 +726,7 @@
     "pos": "WR",
     "team": "ATL",
     "irOk": true,
-    "slot": "WR"
+    "slot": "FLEX"
    },
    {
     "name": "Trey McBride",
@@ -734,14 +755,14 @@
     "pos": "RB",
     "team": "TB",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Parker Washington",
     "pos": "WR",
     "team": "JAX",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Jared Goff",
@@ -755,7 +776,7 @@
     "pos": "WR",
     "team": "BUF",
     "irOk": true,
-    "slot": "BN"
+    "slot": "WR"
    },
    {
     "name": "Jaylen Warren",
@@ -779,13 +800,6 @@
     "slot": "QB"
    },
    {
-    "name": "Dalton Kincaid",
-    "pos": "TE",
-    "team": "BUF",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Josh Downs",
     "pos": "WR",
     "team": "KC",
@@ -793,11 +807,18 @@
     "slot": "BN"
    },
    {
-    "name": "Chicago Bears",
+    "name": "Tampa Bay Buccaneers",
     "pos": "DST",
-    "team": "CHI",
+    "team": "TB",
     "irOk": true,
     "slot": "DST"
+   },
+   {
+    "name": "RJ Harvey",
+    "pos": "RB",
+    "team": "DEN",
+    "irOk": true,
+    "slot": "RB"
    }
   ],
   "PapasCabezas": [
