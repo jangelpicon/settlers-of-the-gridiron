@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-17",
- "source": "ESPN league 882823976 sync 2026-12-17 02:00 CST",
+ "updated": "2026-12-18",
+ "source": "ESPN league 882823976 sync 2026-12-18 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -24,7 +24,7 @@
     "pos": "WR",
     "team": "PHI",
     "irOk": true,
-    "slot": "WR"
+    "slot": "BN"
    },
    {
     "name": "Jameson Williams",
@@ -38,7 +38,7 @@
     "pos": "WR",
     "team": "NYJ",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "WR"
    },
    {
     "name": "Bhayshul Tuten",
@@ -73,7 +73,7 @@
     "pos": "RB",
     "team": "DAL",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Chris Rodriguez Jr.",
@@ -170,13 +170,6 @@
     "slot": "RB"
    },
    {
-    "name": "Kyle Pitts Sr.",
-    "pos": "TE",
-    "team": "ATL",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Green Bay Packers",
     "pos": "DST",
     "team": "GB",
@@ -195,7 +188,7 @@
     "pos": "TE",
     "team": "LAR",
     "irOk": true,
-    "slot": "TE"
+    "slot": "BN"
    },
    {
     "name": "Brandon McManus",
@@ -210,6 +203,13 @@
     "team": "DEN",
     "irOk": true,
     "slot": "QB"
+   },
+   {
+    "name": "Dalton Kincaid",
+    "pos": "TE",
+    "team": "BUF",
+    "irOk": true,
+    "slot": "TE"
    }
   ],
   "Resting Blitz Face": [
@@ -326,7 +326,7 @@
     "pos": "RB",
     "team": "DET",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Chris Olave",
@@ -354,7 +354,7 @@
     "pos": "DST",
     "team": "HOU",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    },
    {
     "name": "Ka'imi Fairbairn",
@@ -392,13 +392,6 @@
     "slot": "BN"
    },
    {
-    "name": "Chig Okonkwo",
-    "pos": "TE",
-    "team": "WAS",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Jakobi Meyers",
     "pos": "WR",
     "team": "JAX",
@@ -406,16 +399,23 @@
     "slot": "BN"
    },
    {
-    "name": "Sione Vaki",
-    "pos": "RB",
-    "team": "DET",
-    "irOk": true,
-    "slot": "RB"
-   },
-   {
     "name": "Dylan Sampson",
     "pos": "RB",
     "team": "CLE",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "New York Jets",
+    "pos": "DST",
+    "team": "NYJ",
+    "irOk": true,
+    "slot": "DST"
+   },
+   {
+    "name": "Sean Tucker",
+    "pos": "RB",
+    "team": "TB",
     "irOk": true,
     "slot": "FLEX"
    }
@@ -526,7 +526,7 @@
     "pos": "RB",
     "team": "CIN",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Ashton Jeanty",
@@ -540,7 +540,7 @@
     "pos": "WR",
     "team": "DAL",
     "irOk": true,
-    "slot": "BN"
+    "slot": "WR"
    },
    {
     "name": "Joe Burrow",
@@ -561,7 +561,7 @@
     "pos": "RB",
     "team": "NE",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Aaron Jones Sr.",
@@ -596,7 +596,7 @@
     "pos": "WR",
     "team": "CLE",
     "irOk": true,
-    "slot": "WR"
+    "slot": "BN"
    },
    {
     "name": "Xavier Worthy",
@@ -633,14 +633,14 @@
     "pos": "WR",
     "team": "NYG",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Travis Etienne Jr.",
     "pos": "RB",
     "team": "NO",
     "irOk": true,
-    "slot": "RB"
+    "slot": "FLEX"
    },
    {
     "name": "Quinshon Judkins",
@@ -661,7 +661,7 @@
     "pos": "RB",
     "team": "MIA",
     "irOk": true,
-    "slot": "BN"
+    "slot": "RB"
    },
    {
     "name": "Pittsburgh Steelers",
@@ -800,13 +800,6 @@
     "slot": "QB"
    },
    {
-    "name": "Josh Downs",
-    "pos": "WR",
-    "team": "KC",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Tampa Bay Buccaneers",
     "pos": "DST",
     "team": "TB",
@@ -819,6 +812,13 @@
     "team": "DEN",
     "irOk": true,
     "slot": "RB"
+   },
+   {
+    "name": "Trevor Lawrence",
+    "pos": "QB",
+    "team": "JAX",
+    "irOk": true,
+    "slot": "BN"
    }
   ],
   "PapasCabezas": [
@@ -834,7 +834,7 @@
     "pos": "WR",
     "team": "HOU",
     "irOk": true,
-    "slot": "WR"
+    "slot": "BN"
    },
    {
     "name": "Kenneth Walker III",
@@ -848,7 +848,7 @@
     "pos": "WR",
     "team": "BAL",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "WR"
    },
    {
     "name": "Lamar Jackson",
@@ -894,13 +894,6 @@
     "slot": "BN"
    },
    {
-    "name": "Tank Dell",
-    "pos": "WR",
-    "team": "HOU",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Dalton Schultz",
     "pos": "TE",
     "team": "HOU",
@@ -927,6 +920,13 @@
     "team": "CLE",
     "irOk": true,
     "slot": "DST"
+   },
+   {
+    "name": "KC Concepcion",
+    "pos": "WR",
+    "team": "CLE",
+    "irOk": true,
+    "slot": "FLEX"
    }
   ]
  }
