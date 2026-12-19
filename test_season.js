@@ -327,7 +327,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const crossRows = WB.filter(b => ["RB","WR","TE"].includes(b.fa.pos) && b.drop && b.drop.pos !== b.fa.pos && !b.verdict.later && !(b.verdict.starts && !T.benchSkill().some(p => p.n === b.drop.n)));
   assert(crossRows.every(b => { const pool = T.scarcityPool(T.benchSkill(), b.fa.pos, me, b.fa); const c = {}; pool.forEach(p => c[p.pos] = (c[p.pos] || 0) + 1); return c[b.drop.pos] > 1 || pool.every(p => c[p.pos] === 1); }), "a cross-position add never drops your only bench player at a position (scarcity guard; raw-value fallback only when every spendable man is a last depth piece)");
   const soleRB = benchRos.filter(p => p.pos === "RB").length === 1 ? benchRos.find(p => p.pos === "RB") : null;
-  if (soleRB) assert(WB.filter(b => ["WR","TE"].includes(b.fa.pos)).every(b => !b.drop || b.drop.n !== soleRB.n), "your only bench RB (" + soleRB.name + ") is never the drop for a WR/TE add — but a better RB can still replace him");
+  // 2026-12-19 W15 (RJ Harvey): Moore + Ward cover next week, so a WR/TE add's spendable pool was [Goff, Harvey], both last depth
+  // pieces; the page's documented raw-value fallback then spends Harvey. Judge against that same pool, like the check above.
+  const allSolePool = b => { const pool = T.scarcityPool(T.benchSkill(), b.fa.pos, me, b.fa); const c = {}; pool.forEach(p => c[p.pos] = (c[p.pos] || 0) + 1); return pool.every(p => c[p.pos] === 1); };
+  if (soleRB) { const fb = WB.filter(b => ["WR","TE"].includes(b.fa.pos) && b.drop && b.drop.n === soleRB.n && allSolePool(b)).length;
+    assert(WB.filter(b => ["WR","TE"].includes(b.fa.pos) && !allSolePool(b)).every(b => !b.drop || b.drop.n !== soleRB.n), "your only bench RB (" + soleRB.name + ") is never the drop for a WR/TE add — but a better RB can still replace him" + (fb ? " (" + fb + " rows on the raw-value fallback: every spendable man is a last depth piece)" : "")); }
   assert(WB.filter(b => b.fa.pos === "QB").every(b => b.drop && b.drop.pos === "QB"), "QB free agents are a straight swap for your QB, never a bench drop");
   assert(WB.filter(b => b.fa.pos === "DST").every(b => b.drop && b.drop.pos === "DST") && WB.filter(b => b.fa.pos === "K").every(b => b.drop && b.drop.pos === "K"), "K/DST free agents are a straight swap for your K/DST");
   assert(WB.every(b => ["add","marginal","split","pass","rental","none"].includes(b.verdict.key) && b.verdict.text.length > 3), "every free agent has a verdict (add / marginal / split / pass / rental)");
