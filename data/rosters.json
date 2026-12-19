@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-18",
- "source": "ESPN league 882823976 sync 2026-12-18 02:00 CST",
+ "updated": "2026-12-19",
+ "source": "ESPN league 882823976 sync 2026-12-19 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -894,13 +894,6 @@
     "slot": "BN"
    },
    {
-    "name": "Dalton Schultz",
-    "pos": "TE",
-    "team": "HOU",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Tyler Allgeier",
     "pos": "RB",
     "team": "ARI",
@@ -927,6 +920,13 @@
     "team": "CLE",
     "irOk": true,
     "slot": "FLEX"
+   },
+   {
+    "name": "Tommy Tremble",
+    "pos": "TE",
+    "team": "CAR",
+    "irOk": true,
+    "slot": "BN"
    }
   ]
  }
