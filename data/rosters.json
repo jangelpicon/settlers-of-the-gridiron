@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-19",
- "source": "ESPN league 882823976 sync 2026-12-19 02:00 CST",
+ "updated": "2026-12-20",
+ "source": "ESPN league 882823976 sync 2026-12-20 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -76,14 +76,6 @@
     "slot": "FLEX"
    },
    {
-    "name": "Chris Rodriguez Jr.",
-    "pos": "RB",
-    "team": "JAX",
-    "irOk": true,
-    "ir": true,
-    "slot": "IR"
-   },
-   {
     "name": "Jordan Love",
     "pos": "QB",
     "team": "GB",
@@ -135,13 +127,6 @@
     "slot": "BN"
    },
    {
-    "name": "Dak Prescott",
-    "pos": "QB",
-    "team": "DAL",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Carnell Tate",
     "pos": "WR",
     "team": "TEN",
@@ -160,7 +145,7 @@
     "pos": "WR",
     "team": "CHI",
     "irOk": true,
-    "slot": "WR"
+    "slot": "FLEX"
    },
    {
     "name": "Jonah Coleman",
@@ -181,7 +166,7 @@
     "pos": "WR",
     "team": "CAR",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "WR"
    },
    {
     "name": "Tyler Higbee",
@@ -202,7 +187,7 @@
     "pos": "QB",
     "team": "DEN",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    },
    {
     "name": "Dalton Kincaid",
@@ -210,6 +195,13 @@
     "team": "BUF",
     "irOk": true,
     "slot": "TE"
+   },
+   {
+    "name": "Anthony Richardson Sr.",
+    "pos": "QB",
+    "team": "IND",
+    "irOk": true,
+    "slot": "QB"
    }
   ],
   "Resting Blitz Face": [
