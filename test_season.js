@@ -1429,7 +1429,11 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // bracket — ur done W14 2026-12-08, −0.8 pp: the 1 seed's half drew the league's top scorer at 6-6). If the bye rides on the
   // game, a win can never significantly hurt.
   const byeSettled = lev && Math.abs(lev.byeIfWin - lev.byeIfLoss) < 0.02;
-  assert(!lev || (lev.paired && lev.se != null && lev.se < 0.01 && lev.pWin > 0 && lev.pWin < 1 && lev.byeIfWin >= lev.byeIfLoss - 0.01 && (byeSettled || lev.champIfWin >= lev.champIfLoss - 2.5 * lev.se)), "this week's leverage (paired same-draw estimate" + (lev ? ", " + ((lev.champIfWin - lev.champIfLoss) * 100).toFixed(2) + " pp ± " + (lev.se * 100).toFixed(2) + ", bye " + (lev.byeIfLoss * 100).toFixed(0) + "% → " + (lev.byeIfWin * 100).toFixed(0) + "%" : "") + "): a win never lowers bye odds, and lowers title odds only when the bye is settled either way");
+  // pWin may be exactly 0 or 1 only when live stats have decided the game (2026-12-21 W15 Monday: ur done final 126.7 vs 89.9 ± 8.5 left
+  // → every run a win). Decided = the remaining spread can't close the projected margin (> 4 SD), read from the sim's own game spec.
+  const levGm = lev && L2.spec.track && L2.spec.gameMean && L2.spec.gameMean[L2.spec.track.game], levGs = lev && L2.spec.track && L2.spec.gameSd && L2.spec.gameSd[L2.spec.track.game];
+  const levDecided = !!(levGm && levGs && Math.abs(levGm[0] - levGm[1]) > 4 * Math.hypot(levGs[0], levGs[1]));
+  assert(!lev || (lev.paired && lev.se != null && lev.se < 0.01 && lev.pWin >= 0 && lev.pWin <= 1 && (levDecided || (lev.pWin > 0 && lev.pWin < 1)) &&lev.byeIfWin >= lev.byeIfLoss - 0.01 && (byeSettled || lev.champIfWin >= lev.champIfLoss - 2.5 * lev.se)), "this week's leverage (paired same-draw estimate" + (lev ? ", " + ((lev.champIfWin - lev.champIfLoss) * 100).toFixed(2) + " pp ± " + (lev.se * 100).toFixed(2) + ", bye " + (lev.byeIfLoss * 100).toFixed(0) + "% → " + (lev.byeIfWin * 100).toFixed(0) + "%" : "") + "): a win never lowers bye odds, and lowers title odds only when the bye is settled either way");
   assert(!lev || T.simLeverage() === 0 || Math.abs(lev.champIfWin - lev.champIfLoss) >= 2 * lev.se, "the page calls a stake inside 2 SE of zero exactly zero (no title pricing on noise)");
   // --- seeding against a known standings fixture: ESPN's own playoffSeed + pointsFor after week 4 ---
   // (frozen from ESPN mTeam 2026-10-06; sat-week scores are NOT in ESPN's points-for — The Brady Bunch
