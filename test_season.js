@@ -2280,6 +2280,24 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   {
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
     must(!!d.querySelector("nav button[data-tab='playoffs']") && !!d.getElementById("tab-playoffs"), "nav has a Playoffs button and its tab container");
+    // ---- Playoffs tab = the bracket (Jose 2026-12-21 "create a new Playoffs page and relabel the existing one playoff picture") ----
+    must(!!d.querySelector("nav button[data-tab='bracket']") && !!d.getElementById("tab-bracket"), "nav has a Playoffs (bracket) button and its tab container");
+    must(d.querySelector("nav button[data-tab='playoffs']").textContent.trim()==="Playoff picture" && d.querySelector("nav button[data-tab='bracket']").textContent.trim()==="Playoffs", "tab labels: 'Playoffs' is the bracket, 'Playoff picture' the standings/odds page");
+    { const B = T.bracketView();
+      if (!B) console.log("  ok - bracket view skipped (no league settings/history)");
+      else {
+        const R0 = B.rounds[0], byes = R0.games.filter(g=>g.bye).length, gms = R0.games.filter(g=>!g.bye).length;
+        must(B.rounds.length===settings.playoffRounds && byes===Math.max(0,(1<<settings.playoffRounds)-settings.playoffTeamCount) && gms*2+byes===settings.playoffTeamCount, "bracket: "+settings.playoffRounds+" rounds, round 1 = "+byes+" byes + "+gms+" games covering all "+settings.playoffTeamCount+" seeds");
+        must(B.seeds.length===settings.playoffTeamCount && B.seeds.every((x,k)=>x.seed===k+1) && B.out.length===Object.keys(rosters.teams).length-settings.playoffTeamCount, "bracket seeds 1.."+settings.playoffTeamCount+" in order, the rest listed as out");
+        const sumT = B.odds.reduce((a,o)=>a+o.title,0);
+        must(Math.abs(sumT-1)<1e-6, "title odds over the bracket sum to 1 ("+sumT.toFixed(4)+")");
+        must(B.odds.every(o=>o.reach.every((p,r)=>r===0 || p<=o.reach[r-1]+1e-9) && o.title<=o.reach[B.rounds.length-1]+1e-9), "a team never reaches a later round more often than an earlier one, nor wins more often than it reaches the final");
+        const last = B.rounds[B.rounds.length-1]; must(last.games.length===1 && !last.games[0].bye, "the last round is one game, the championship");
+        must(B.rounds.every(rd=>rd.games.every(g=>g.bye || ["final","live","upcoming","tbd"].includes(g.status))) && B.rounds[0].games.every(g=>g.bye || (!g.a.tbd && !g.b.tbd)), "round 1 pairs are known teams; every game carries a status");
+        if (B.me) must(B.me.rounds.length===B.rounds.length && B.me.rounds.every(rd=>rd.opps.every(o=>o.p>=0 && o.p<=1 && (o.pWin==null || (o.pWin>=0 && o.pWin<=1)))) && B.me.rounds.filter(rd=>!rd.bye).some(rd=>rd.opps.length), "my road: one line per round, opponent odds and win odds in [0,1]");
+        T.renderBracket(); const btxt = (d.getElementById("tab-bracket")||{}).textContent||"";
+        must(/Bracket/.test(btxt) && /Title odds/.test(btxt) && /Championship/.test(btxt), "Playoffs tab renders the bracket, every round and the title odds");
+      } }
     const V = T.playoffPicture();
     must(!!V && ["season", "playoff", "over"].includes(V.mode), "playoffPicture() builds from the real league data (mode " + (V && V.mode) + ")");
     if (V && V.mode === "season") {

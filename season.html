@@ -69,6 +69,13 @@
   .bracket{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:8px;} .bracket .g{background:var(--panel2);border-radius:8px;padding:8px 10px;font-size:.86rem;}
   .bracket .g .t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;} .bracket .g .t b{flex:1;min-width:0;} .bracket .g .t .w{font-weight:800;color:var(--wheat);min-width:40px;text-align:right;}
   .bracket .g .sd{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#2a323b;text-align:center;font-size:.7rem;font-weight:800;color:var(--muted);margin-right:6px;}
+  /* Playoffs tab (Jose 2026-12-21): one column per round, cards per game; stacks on a phone */
+  .brk{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px;align-items:start;} .brk .rd h3{margin:0 0 6px;font-size:.9rem;} .brk .rd h3 .muted{font-weight:500;font-size:.78rem;}
+  .brk .g{background:var(--panel2);border-radius:8px;padding:8px 10px;font-size:.86rem;margin-bottom:8px;border:1px solid transparent;} .brk .g.live{border-color:#3d6a3d;} .brk .g.final{border-color:#2a323b;} .brk .g.bye{opacity:.85;}
+  .brk .g .t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;} .brk .g .t b{flex:1;min-width:0;font-weight:600;} .brk .g .t b small{font-weight:500;} .brk .g .t.win b{font-weight:800;color:var(--wheat);} .brk .g .t.lose{opacity:.5;} .brk .g .t.tbd b{color:var(--muted);font-weight:500;}
+  .brk .g .t .w{font-weight:800;color:var(--wheat);min-width:44px;text-align:right;} .brk .g .t .pw{font-weight:700;min-width:36px;text-align:right;color:#9fc3ee;} .brk .g .st{font-size:.72rem;color:var(--muted);margin-top:4px;} .brk .g .st .live{color:#7bd389;font-weight:700;}
+  .brk .g .sd{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#2a323b;text-align:center;font-size:.7rem;font-weight:800;color:var(--muted);margin-right:6px;}
+  .brk .g .t.tbd .muted{font-size:.74rem;text-align:right;max-width:55%;}
   .scen{margin:6px 0 0;padding-left:0;list-style:none;font-size:.84rem;line-height:1.45;} .scen li{padding:3px 0;border-bottom:1px solid #232b33;} .scen li b{color:var(--wheat);} .scen .or{color:var(--muted);font-weight:700;font-size:.72rem;margin:0 4px;}
   .tbl .gd .row.grid,.tbl .gd .hrow{grid-template-columns:60px minmax(180px,1fr) minmax(180px,1fr) minmax(90px,.6fr) minmax(170px,1fr);min-width:700px;} .gd .row.grid .tag{text-align:center;}
   .tbl .gm .row.grid,.tbl .gm .hrow{grid-template-columns:44px minmax(124px,1.2fr) 118px minmax(124px,1.2fr) 118px 70px;min-width:660px;}
@@ -162,7 +169,8 @@
   <button data-tab="strength">Strength</button>
   <button data-tab="byes">Byes</button>
   <button data-tab="league">League</button>
-  <button data-tab="playoffs">Playoffs</button>
+  <button data-tab="bracket">Playoffs</button>
+  <button data-tab="playoffs">Playoff picture</button>
 </nav>
 <main>
   <details class="panel legend" id="legend"><summary>What the columns mean (tap to open)</summary>
@@ -201,6 +209,7 @@
   <div id="tab-strength" class="hidden"></div>
   <div id="tab-byes" class="hidden"></div>
   <div id="tab-league" class="hidden"></div>
+  <div id="tab-bracket" class="hidden"></div>
   <div id="tab-playoffs" class="hidden"></div>
 </main>
 <script>
@@ -1576,6 +1585,123 @@
     } else {
       h += "<div class='panel'><h2>Playoff picture</h2><div class='muted'>Season over.</div></div>";
     }
+    el.innerHTML = h;
+  }
+
+  // ---- Playoffs tab (Jose 2026-12-21 "create a new Playoffs page... creative freedom, as long as it has the bracket") ----
+  // The whole bracket as data: the fixed (non-reseeded) bracket from the league settings, walked with ESPN's playoff rows once they
+  // exist, live scores while a round is on, and for everything still open a 20,000-run simulation: each team's odds of reaching each
+  // round and the title, who my opponent will be and my odds against each. Before the playoffs the seeds are the live standings.
+  function bracketView(){
+    const V = playoffPicture(); if (!V || !V.rows || !V.rows.length) return null;
+    const L = leagueSim(); if (!L || !SETTINGS) return null;
+    const spec = L.spec, teams = spec.teams, T = teams.length, P0 = Math.min(V.P0, T), rounds = spec.rounds, reg = V.reg, cw = HIST.currentWeek;
+    if (!rounds || P0 < 2 || V.rows.length < P0) return null;
+    const poW = [].concat(...(SETTINGS.playoffScoringPeriods||[])).filter(x=>typeof x==="number");
+    const rWeek = r => poW[r]!=null ? poW[r] : reg+1+r;
+    const rName = r => r===rounds-1 ? "Championship" : r===rounds-2 ? "Semifinals" : "Round "+(r+1);
+    const ix = {}; teams.forEach((t,i)=>{ ix[t] = i; });
+    const seedTeams = V.rows.slice(0, P0).map(r=>r.team), seeds = seedTeams.map(t=>ix[t]), seedOf = {}; seeds.forEach((i,k)=>{ seedOf[i] = k+1; });
+    const recOfT = {}; V.rows.forEach(r=>{ recOfT[r.team] = r.rec; });
+    const me = R.me, meI = ix[me];
+    // a team's points for a playoff week: this week = live lineup (points so far + rest of the projection), next week = next-week
+    // projections when posted, otherwise nothing (the simulation falls back to the team's scoring rate)
+    const projFor = (t, wk) => { if (!P) return null; try {
+      if (wk===S.week){ const Lx = sbLineup(t, "mu"); const n = Lx.slots.length || 1; return { pts: sbTot(Lx), frac: Lx.slots.reduce((a,x)=>a+(x.p ? gameFrac(x.p) : 1),0)/n, fin: Lx.slots.every(x=>!x.p || liveState(x.p)==="final" || (!x.p.game && (x.p.onBye || x.p.noTeam))), started: Lx.slots.some(x=>played(x.p)) }; }
+      if (wk===S.week+1){ const Lx = sbLineup(t, "muNext"); if (!Lx.slots.some(x=>x.p && x.p.muNext!=null)) return null; return { pts: Lx.slots.reduce((a,x)=>a+(x.p && x.p.muNext!=null ? x.p.muNext : 0),0), frac: 0, fin: false, started: false }; }
+    } catch(e){} return null; };
+    const pm = {}; [S.week, S.week+1].forEach(wk=>{ pm[wk] = {}; teams.forEach((t,i)=>{ pm[wk][i] = projFor(t, wk); }); });
+    const inPO = V.mode==="playoff" || V.mode==="over";
+    const rowDone = r => r.winner==="HOME" || r.winner==="AWAY" || r.winner==="TIE";
+    const po = HIST.schedule.filter(r=>r.w>reg && r.home && r.away && ix[r.home]!=null && ix[r.away]!=null);
+    const rowFor = (a,b,wk) => po.find(x=>x.w===wk && ((ix[x.home]===a && ix[x.away]===b) || (ix[x.home]===b && ix[x.away]===a)));
+    // walk the bracket: a slot is a team index, null (empty bye line) or a game object standing in for its winner
+    let cur = simBracketOrder(rounds).map(sd=> sd<=P0 ? seeds[sd-1] : null);
+    const R_ = [];
+    for (let r=0;r<rounds;r++){
+      const wk = rWeek(r), games = [], nx = [];
+      for (let k=0;k<cur.length;k+=2){
+        const a = cur[k], b = cur[k+1];
+        if (a==null && b==null){ nx.push(null); continue; }
+        if (a==null || b==null){ const t = a!=null ? a : b; if (typeof t==="number") games.push({ bye: true, r, wk, t }); nx.push(t); continue; }
+        const g = { r, wk, a, b, status: "tbd" };
+        if (typeof a==="number" && typeof b==="number"){
+          const row = inPO ? rowFor(a,b,wk) : null, pa = pm[wk] ? pm[wk][a] : null, pb = pm[wk] ? pm[wk][b] : null;
+          if (row && rowDone(row)){ g.status = "final"; const ah = ix[row.home]===a; g.hp = ah ? row.hp : row.ap; g.ap = ah ? row.ap : row.hp;
+            const aWins = row.winner==="TIE" ? seedOf[a]<seedOf[b] : row.winner==="HOME" ? ah : !ah; g.win = aWins ? a : b; }
+          else if (pa && pb && (pa.started || pb.started)){ g.hp = pa.pts; g.ap = pb.pts;
+            if (pa.fin && pb.fin){ g.status = "final"; g.win = pa.pts>pb.pts || (pa.pts===pb.pts && seedOf[a]<seedOf[b]) ? a : b; }
+            else { g.status = "live"; const sa = spec.sigma[a]*Math.sqrt(Math.max(.05, 1-pa.frac)), sb = spec.sigma[b]*Math.sqrt(Math.max(.05, 1-pb.frac)); g.pA = phi((pa.pts-pb.pts)/Math.sqrt(sa*sa+sb*sb)); } }
+          else { g.status = "upcoming"; if (pa && pb){ g.projA = pa.pts; g.projB = pb.pts; g.pA = phi((pa.pts-pb.pts)/Math.sqrt(spec.sigma[a]**2+spec.sigma[b]**2)); }
+            else g.pA = phi((spec.mu[a]-spec.mu[b])/Math.sqrt(spec.sigma[a]**2+spec.sigma[b]**2+spec.muSd[a]**2+spec.muSd[b]**2)); }
+          nx.push(g.win!=null ? g.win : g);
+        } else nx.push(g);
+        games.push(g);
+      }
+      R_.push({ r, wk, name: rName(r), games }); cur = nx;
+    }
+    const champion = cur.length===1 && typeof cur[0]==="number" ? cur[0] : null;
+    // simulate what is left (seeded: same numbers twice in a row)
+    const N = 20000, reach = R_.map(()=>new Float64Array(T)), title = new Float64Array(T), oppMe = R_.map(()=>new Float64Array(T)), winMe = R_.map(()=>new Float64Array(T));
+    const Z = simNormals(SIM_SEED+11, N*(T + 2*P0*rounds)); let zi = 0; const nrm = ()=>Z[zi++];
+    const sc = (theta, t, g) => { const Lr = spec.roundLengths[g.r]||1, pj = pm[g.wk] && pm[g.wk][t];
+      if (pj && g.status==="live") return pj.pts + spec.sigma[t]*Math.sqrt(Math.max(.05, 1-pj.frac))*nrm();
+      return Lr*(pj ? pj.pts : theta[t]) + Math.sqrt(Lr)*spec.sigma[t]*nrm(); };
+    const pick = (theta, x) => typeof x==="number" ? x : x.win!=null ? x.win : resolveG(theta, x);
+    const resolveG = (theta, g) => { const a = pick(theta, g.a), b = pick(theta, g.b); reach[g.r][a]++; reach[g.r][b]++;
+      if (a===meI) oppMe[g.r][b]++; else if (b===meI) oppMe[g.r][a]++;
+      const w = (()=>{ const sa = sc(theta,a,g), sb = sc(theta,b,g); return sa>sb || (sa===sb && seedOf[a]<seedOf[b]) ? a : b; })();
+      if (w===meI) winMe[g.r][a===meI ? b : a]++;
+      return w; };
+    const finalG = R_[rounds-1].games.find(g=>!g.bye);
+    const byeCount = R_.map(rd=>rd.games.filter(g=>g.bye).map(g=>g.t));
+    if (champion!=null){ title[champion] = N; R_.forEach((rd,r)=>rd.games.forEach(g=>{ if (g.bye) reach[r][g.t] = N; else { const c = x=>typeof x==="number" ? [x] : x.win!=null ? [x.win] : []; c(g.a).concat(c(g.b)).forEach(t=>{ reach[r][t] = N; }); } })); }
+    else for (let n=0;n<N;n++){ const theta = teams.map((t,i)=>spec.mu[i] + spec.muSd[i]*nrm()); byeCount.forEach((bs,r)=>bs.forEach(t=>{ reach[r][t]++; }));
+      // finished games keep their result; their participants are counted once per run too
+      R_.forEach((rd,r)=>rd.games.forEach(g=>{ if (!g.bye && g.win!=null){ reach[r][g.a]++; reach[r][g.b]++; if (g.a===meI || g.b===meI){ const o = g.a===meI ? g.b : g.a; oppMe[r][o]++; if (g.win===meI) winMe[r][o]++; } } }));
+      const w = finalG ? pick(theta, finalG) : champion; if (w!=null) title[w]++; }
+    const cands = x => typeof x==="number" ? [x] : x==null ? [] : x.win!=null ? [x.win] : cands(x.a).concat(cands(x.b));
+    const side = (x, g, isA) => typeof x!=="number" && x.win==null
+      ? { tbd: true, label: "Winner of "+cands(x).map(t=>seedOf[t]).sort((p,q)=>p-q).join("/"), cands: cands(x).map(t=>({ team: teams[t], seed: seedOf[t], p: reach[g.r][t]/N })).sort((p,q)=>q.p-p.p) }
+      : (()=>{ const t = typeof x==="number" ? x : x.win; return { team: teams[t], seed: seedOf[t], rec: recOfT[teams[t]], pts: isA ? g.hp : g.ap, proj: isA ? g.projA : g.projB, p: g.pA==null ? null : isA ? g.pA : 1-g.pA, win: g.win===t, lose: g.win!=null && g.win!==t }; })();
+    const status = V.mode==="season" ? (cw<reg ? "If the playoffs started today · "+(reg-cw+1)+" regular-season week"+(reg-cw+1===1?"":"s")+" left" : "Seeds from the live standings · they lock after the last Week "+reg+" game and ESPN posts the bracket Tuesday")
+      : champion!=null ? "Season over" : (()=>{ const rd = R_.find(x=>x.games.some(g=>!g.bye && g.status!=="final")); return rd ? rd.name+" · Week "+rd.wk+(rd.games.some(g=>g.status==="live") ? " · live" : "") : "Playoffs"; })();
+    return { mode: V.mode, week: cw, reg, N, status, champion: champion!=null ? { team: teams[champion], seed: seedOf[champion] } : null,
+      rounds: R_.map(rd=>({ r: rd.r, wk: rd.wk, name: rd.name, games: rd.games.map(g=> g.bye ? { bye: true, team: teams[g.t], seed: seedOf[g.t], rec: recOfT[teams[g.t]] } : { status: g.status, wk: g.wk, a: side(g.a, g, true), b: side(g.b, g, false), win: g.win!=null ? teams[g.win] : null }) })),
+      seeds: seedTeams.map((t,k)=>({ seed: k+1, team: t, rec: recOfT[t] })), out: V.rows.slice(P0).map(r=>({ seed: r.seed, team: r.team, rec: r.rec })),
+      odds: seeds.map(i=>({ team: teams[i], seed: seedOf[i], reach: R_.map((rd,r)=>Math.min(1, reach[r][i]/N)), title: title[i]/N, mu: spec.mu[i], sigma: spec.sigma[i] })).sort((x,y)=>y.title-x.title || x.seed-y.seed),
+      me: meI!=null && seedOf[meI] ? { team: me, seed: seedOf[meI], title: title[meI]/N, rounds: R_.map((rd,r)=>({ name: rd.name, wk: rd.wk, bye: byeCount[r].includes(meI), reach: Math.min(1, reach[r][meI]/N),
+        opps: teams.map((t,x)=>({ team: t, seed: seedOf[x], p: oppMe[r][x]/N, pWin: oppMe[r][x] ? winMe[r][x]/oppMe[r][x] : null })).filter(o=>o.p>0.0005).sort((p,q)=>q.p-p.p) })) } : null };
+  }
+  function renderBracket(){
+    const el = document.getElementById("tab-bracket"); if (!el) return;
+    let B = null; try { B = bracketView(); } catch(e){ B = null; }
+    if (!B){ el.innerHTML = "<div class='panel'><h2>Playoffs</h2><div class='muted'>Needs the league schedule and settings (data/league_history.json + data/settings.json) and at least two scored weeks.</div></div>"; return; }
+    const me = R.me, nm = t => (t===me ? "🐑 " : "")+esc(t), P = p => p==null ? "–" : pct1(p), pc = p => p==null ? "" : Math.round(p*100)+"%";
+    let h = "";
+    if (B.champion) h += "<div class='panel'><h2>🏆 "+nm(B.champion.team)+" wins the league</h2><div class='muted'>"+B.champion.seed+" seed.</div></div>";
+    const byes = B.rounds[0].games.filter(g=>g.bye).length;
+    h += "<div class='panel'><h2>Bracket"+(B.mode==="season" ? " · projected" : "")+"</h2><div class='muted'>"+esc(B.status)+" · "+B.seeds.length+" teams"+(byes ? ", top "+byes+" get a first-round bye" : "")+" · no reseeding · a tie goes to the higher seed · odds from "+B.N.toLocaleString()+" simulated brackets"+(B.mode==="season" ? ", next-week lineup projections where posted" : ", this round from the lineup projections")+".</div><div class='brk'>";
+    B.rounds.forEach(rd=>{ h += "<div class='rd'><h3>"+esc(rd.name)+" <span class='muted'>· Week "+rd.wk+"</span></h3>";
+      rd.games.forEach(g=>{
+        if (g.bye){ h += "<div class='g bye'><div class='t'><b><span class='sd'>"+g.seed+"</span>"+nm(g.team)+"<small class='muted'> "+esc(g.rec||"")+"</small></b><span class='muted'>bye</span></div></div>"; return; }
+        const side = s => { if (s.tbd) return "<div class='t tbd'><b><span class='sd'>?</span>"+esc(s.label)+"</b><span class='muted'>"+s.cands.map(c=>c.seed+" "+esc(c.team)+" "+pc(c.p)).join(" · ")+"</span></div>";
+          const right = g.status==="final" ? "<span class='w'>"+(s.pts!=null ? s.pts.toFixed(1) : "")+(s.win ? " ✓" : "")+"</span>"
+            : g.status==="live" ? "<span class='w'>"+(s.pts!=null ? s.pts.toFixed(1) : "")+"</span><span class='pw'>"+pc(s.p)+"</span>"
+            : "<span class='pw'>"+pc(s.p)+"</span>"+(s.proj!=null ? "<span class='muted' style='font-size:.74rem'>proj "+s.proj.toFixed(1)+"</span>" : "");
+          return "<div class='t"+(s.win?" win":"")+(s.lose?" lose":"")+"'><b><span class='sd'>"+s.seed+"</span>"+nm(s.team)+"<small class='muted'> "+esc(s.rec||"")+"</small></b>"+right+"</div>"; };
+        h += "<div class='g "+g.status+"'>"+side(g.a)+side(g.b)+"<div class='st'>"+(g.status==="final" ? "Final" : g.status==="live" ? "<span class='live'>● Live</span> · win odds from points so far + the rest of the projection" : g.status==="upcoming" ? "Week "+g.wk+(g.a.proj!=null ? " · projected" : " · by scoring rate") : "Week "+g.wk+" · waits on the round before")+"</div></div>"; });
+      h += "</div>"; });
+    h += "</div></div>";
+    if (B.me){ const M = B.me;
+      h += "<div class='panel'><h2>"+nm(M.team)+" · the road</h2><div class='muted'>"+M.seed+" seed · title "+P(M.title)+"</div>";
+      M.rounds.forEach(rd=>{ const line = rd.bye ? "bye" : rd.reach<=0 ? "out before this round" : (rd.reach<0.9995 ? "get here "+P(rd.reach)+" · " : "")+(rd.opps.length ? rd.opps.map(o=>o.seed+" "+esc(o.team)+" "+pc(o.p)+(o.pWin!=null ? " <span class='muted'>(beat them "+pc(o.pWin)+")</span>" : "")).join(" · ") : "–");
+        h += "<div class='row'><span class='slot'>W"+rd.wk+"</span><b>"+esc(rd.name)+"</b><span class='detail' style='padding-left:0;flex:1 1 100%'>"+line+"</span></div>"; });
+      h += "</div>"; }
+    h += "<div class='panel'><h2>Title odds</h2><div class='muted'>Chance to reach each round and to win it all · scoring rate = expected points per week, ± one week's swing.</div>";
+    B.odds.forEach(o=>{ h += "<div class='row'><span class='slot'>"+o.seed+"</span><b>"+nm(o.team)+"</b><span class='bar'><i style='width:"+Math.round(o.title*100)+"%'></i></span><span class='proj'>"+P(o.title)+"</span><span class='detail' style='padding-left:0;flex:1 1 100%'>"+B.rounds.slice(1).map((rd,k)=>esc(rd.name)+" "+P(o.reach[k+1])).join(" · ")+" · "+o.mu.toFixed(1)+" ± "+o.sigma.toFixed(0)+" pts/wk</span></div>"; });
+    h += "</div>";
+    if (B.out.length) h += "<div class='panel'><h2>Watching from home</h2><div class='muted'>"+B.out.map(o=>o.seed+" "+nm(o.team)+" "+esc(o.rec||"")).join(" · ")+"</div></div>";
     el.innerHTML = h;
   }
 
@@ -3764,7 +3890,7 @@
     stampEl.title = fr.lastUpdated ? "FantasyPros consensus "+fr.lastUpdated+(fr.experts ? " ("+fr.experts+" experts)" : "")+" · fetched "+S.generated : "fetched "+S.generated;
     const rs = document.getElementById("rosterStamp"); rs.textContent = RSTAMP.text; rs.className = RSTAMP.cls;
     const ps = document.getElementById("pstamp"); ps.textContent = PSTAMP.text; ps.className = PSTAMP.cls;
-    renderLineup(); renderMatchup(); renderScoreboard(); renderWaivers(); renderTrades(); renderLog(); renderStrength(); renderByes(); renderLeague(); renderPlayoffs();
+    renderLineup(); renderMatchup(); renderScoreboard(); renderWaivers(); renderTrades(); renderLog(); renderStrength(); renderByes(); renderLeague(); renderPlayoffs(); renderBracket();
   }
   function labelCells(){
     document.querySelectorAll("main .tbl .hrow").forEach(hr=>{
@@ -3783,11 +3909,11 @@
   // records across the whole synchronous test run and blew the heap — jsdom never got to flush them).
   const labelAfter = fn => function(){ const r = fn.apply(this, arguments); labelCells(); return r; };
   renderLog = labelAfter(renderLog); renderLineup = labelAfter(renderLineup); renderMatchup = labelAfter(renderMatchup);
-  renderScoreboard = labelAfter(renderScoreboard); renderPlayoffs = labelAfter(renderPlayoffs); renderWaivers = labelAfter(renderWaivers); renderTrades = labelAfter(renderTrades);
+  renderScoreboard = labelAfter(renderScoreboard); renderPlayoffs = labelAfter(renderPlayoffs); renderBracket = labelAfter(renderBracket); renderWaivers = labelAfter(renderWaivers); renderTrades = labelAfter(renderTrades);
   renderStrength = labelAfter(renderStrength); renderByes = labelAfter(renderByes); renderLeague = labelAfter(renderLeague);
   document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>{
     document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
-    ["lineup","matchup","scoreboard","waivers","trades","log","strength","byes","league","playoffs"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
+    ["lineup","matchup","scoreboard","waivers","trades","log","strength","byes","league","bracket","playoffs"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden", t!==b.dataset.tab));
   }));
 
   async function loadProjections(){
@@ -3865,7 +3991,7 @@
     dropOrder:()=>{ const me = myTeam(); const bench = ladderBench(me); return dropOrder(me, bench); }, fitNote, scarcityPool, ladderBench, irHolders, hurtKeep, hurtKeeps, lineupImpact, dropCandidate, dropVerdict, opensHole, holeWeek, swapGain, thisWeekHoles, thisWeekLineup, weekLive, keptNote, keptForNextWeek,
     winProbAt, winProbSeries, winLogPoints, setWinLog:(w)=>{ WPL=w||null; }, wouldStartHealthy, rentalImpact, setWaiverSub:(sub,pos)=>{ if (sub) WSUB = sub; if (pos!=null) WALLPOS = pos; renderWaivers(); }, getWaiverSub:()=>({ sub:WSUB, pos:WALLPOS }), topScorersThisWeek:(qb)=>{ const me = myTeam(); return topScorersThisWeek(me, freeAgents().filter(p=>!undraftable(p)), lineupKey(), !!qb); }, TOP_WEEK, TOP_WEEK_QB, rentalRows:(pos)=>rentalRows(myTeam(), freeAgents().filter(p=>!undraftable(p)), pos, lineupKey()), shakyStarters:()=>weekStarters(myTeam(), lineupKey()).filter(s=>shaky(s.p) && !["K","DST"].includes(s.p.pos)), STREAM_ROWS,
     setTeamParam:(qs)=>{ applyTeamParam(qs); buildIndex(); renderAll(); },
-    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
+    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), bracketView, renderBracket:()=>renderBracket(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
     benchSkill:()=>{ const me = myTeam(); const bench = ladderBench(me); return bench.filter(p=>!["K","DST"].includes(p.pos)); },
     waiverBoard:(list)=>{ const me = myTeam(); const bench = ladderBench(me); return waiverBoard(me, bench, list || freeAgents().filter(p=>!undraftable(p))); } };
   if (!window.__seasonNoAutoLoad) load();
