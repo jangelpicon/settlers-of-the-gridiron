@@ -48,6 +48,11 @@ const args = process.argv.slice(2);
 const flag = k => args.includes(k);
 const optv = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const EXECUTE = flag("--execute"), HEARTBEAT = flag("--heartbeat"), PRETEND = flag("--pretend-unlocked"), WANT_JSON = flag("--json");
+// --lineup: pre-kick lineup gate, no pickups (Jose 2026-12-20 Kyren/Breece: "was there a gate that would have checked and changed
+// Kyren for Breece? If not, fix it"). Re-reads the lock-aware optimal lineup and writes it ONLY when an unlocked starter is dead
+// (OUT/doubtful/IR/bye/no game) or the swap is worth >= LINEUP_BAR points — late inactives, not 0.1-point churn. Runs LLM-free
+// from cron ffl-lineup-gate at :50 each hour 10 AM-7 PM CT (ahead of the noon, 3:25, 7:15/7:20 kicks), quiet unless it moved someone.
+const LINEUP = flag("--lineup"), LINEUP_BAR = 2.0;
 const ONLY_TEAM = args.flatMap((a, i) => a === "--team" ? [args[i + 1]] : []);
 const TEAMS = [{ name: "ur done", teamId: 8, profile: null }, { name: "SACK OF WHEAT", teamId: 2, profile: "sack" }].filter(t => !ONLY_TEAM.length || ONLY_TEAM.includes(t.name));
 const MAX_MOVES = 2, MAX_DAY = 3;                 // per team: moves per run, moves per calendar day
@@ -104,6 +109,22 @@ function cookiesFor(profile) {
   if (!c.espn_s2 || !c.SWID) throw new Error(`no ESPN login in browser profile ${profile || "default"} (espn_s2/SWID missing)`);
   return { header: `espn_s2=${c.espn_s2}; SWID=${c.SWID}`, swid: c.SWID };
 }
+// Pending waiver claims Jose filed himself (Jose 2026-12-20, Higbee: "do not cancel the waiver claim I made"). The drop side of
+// a PENDING claim must stay on the roster or ESPN fails the claim on Wednesday, so this job never drops that man, and never
+// adds the claim's target. Read with the team's own cookie (mPendingTransactions is owner-only). Keyed by teamId.
+const PENDING = {};
+async function pendingClaims(cookie, teamId) {
+  const r = await fetch(READS + "?view=mPendingTransactions", { headers: { ...KONA, Cookie: cookie } });
+  if (!r.ok) throw new Error("pending claims http " + r.status);
+  const d = decodeBody(await r.arrayBuffer());
+  if (!Array.isArray(d.pendingTransactions)) throw new Error("pending claims not visible with this login (owner-only view)");
+  const drops = new Set(), adds = new Set(), rows = [];
+  for (const x of (d.pendingTransactions || d.transactions || [])) {
+    if (x.teamId !== teamId || x.status !== "PENDING") continue;
+    rows.push(x.id); (x.items || []).forEach(i => { if (i.type === "DROP") drops.add(i.playerId); if (i.type === "ADD") adds.add(i.playerId); });
+  }
+  return { drops, adds, n: rows.length };
+}
 // league snapshot: rosters with slot ids + the league's player universe (ids, FREEAGENT / WAIVERS / ONTEAM)
 async function leagueSnapshot() {
   const d = await espnGet(READS + "?view=mRoster&view=mTeam");
@@ -155,6 +176,7 @@ function planOne(E, st, snap, teamId) {
       if (!L) return why("not in ESPN's league pool");
       if (L.onTeamId) return why("already rostered (team " + L.onTeamId + ")");
       if (L.status !== "FREEAGENT") return why("on waivers (" + (L.status || "?") + "), not an instant add");
+      if (PENDING[teamId] && PENDING[teamId].adds.has(L.id)) return why("already the target of a pending waiver claim");
     }
     if (droppedToday.has(f.n)) return why("dropped by this job today (no churn)");
     if (f.onBye) return why("on bye");
@@ -165,6 +187,7 @@ function planOne(E, st, snap, teamId) {
     if (!p) return "no one to drop";
     if (!mine[p.n]) return p.name + " is not on the ESPN roster right now";
     if (mine[p.n].slot === "IR" || p.ir || p.slot === "IR") return p.name + " holds the IR slot (frees no spot)";
+    if (PENDING[teamId] && PENDING[teamId].drops.has(mine[p.n].id)) return p.name + " is the drop side of a pending waiver claim (left alone)";
     if (T.hurtKeep(p)) return p.name + " is hurt with a return date (keep)";
     if (addedToday.has(p.n)) return p.name + " was added by this job today";
     if (isLocked(p)) return p.name + "'s game already kicked off (locked)";
@@ -250,7 +273,7 @@ async function execMove(team, cookie, snap, mv) {
   return out;
 }
 // Lock-aware lineup diff → one ROSTER POST with LINEUP items (unlocked players only). Returns the moves made.
-async function syncLineup(team, cookie, E, snap) {
+async function syncLineup(team, cookie, E, snap, gate) {
   const { T, me } = E;
   const L = T.lockAwareLineup(me, "mu");
   const mine = rosterIndex(snap.teams[team.name]);
@@ -260,6 +283,20 @@ async function syncLineup(team, cookie, E, snap) {
     const to = want[p.n] || "BN"; if (to === cur.slot) return; if (SLOT_ID[to] == null) return;
     items.push({ playerId: cur.id, type: "LINEUP", fromLineupSlotId: cur.slotId, toLineupSlotId: SLOT_ID[to] }); moves.push(p.name + " " + cur.slot + " → " + to); });
   if (!items.length) return { moves: [], status: "nothing to move" };
+  if (gate) {
+    // the gate: who comes out, is he dead, and what the whole diff is worth this week (unlocked men only, both sides of the swap)
+    const dead = p => p.mu == null || p.mu <= 0 || p.onBye || p.noTeam || !p.game || (p.pPlay != null && p.pPlay <= 0.25);
+    const isStart = s => s && s !== "BN" && s !== "IR";
+    let gain = 0; const outs = [];
+    me.forEach(p => { const cur = mine[p.n]; if (!cur || cur.slot === "IR" || p.locked || T.liveState(p)) return; const to = want[p.n] || "BN";
+      if (isStart(cur.slot) && !isStart(to)) { gain -= p.mu || 0; outs.push(p); } else if (!isStart(cur.slot) && isStart(to)) gain += p.mu || 0; });
+    const deadOut = outs.filter(dead);
+    if (!deadOut.length && gain < LINEUP_BAR) return { moves: [], status: "held: " + sgn(gain) + " this week is under the " + LINEUP_BAR + "-point bar and nobody coming out is ruled out", held: true, gain };
+    const why = deadOut.length ? deadOut.map(p => { const tag = p.injLive && p.injLive !== "ACT" ? p.injLive : null; return p.name + (tag ? " is " + ({ O: "OUT", D: "doubtful", IR: "on IR", Q: "questionable", SUSP: "suspended" }[tag] || tag) : p.onBye ? " is on bye" : !p.game ? " has no game" : " projects 0"); }).join(", ") : sgn(gain) + " this week";
+    if (!EXECUTE) return { moves, status: "DRY RUN, not sent", why, gain };
+    const r = await espnPost(WRITES + "/transactions/", cookie.header, { isLeagueManager: false, teamId: team.teamId, type: "ROSTER", memberId: cookie.swid, scoringPeriodId: snap.scoringPeriodId, executionType: "EXECUTE", items });
+    return { moves, status: r.status === 200 ? "set" : "failed " + r.status + " " + (((r.body || {}).messages) || []).join("; "), why, gain };
+  }
   const r = await espnPost(WRITES + "/transactions/", cookie.header, { isLeagueManager: false, teamId: team.teamId, type: "ROSTER", memberId: cookie.swid, scoringPeriodId: snap.scoringPeriodId, executionType: "EXECUTE", items });
   return { moves, status: r.status === 200 ? "set" : "failed " + r.status + " " + (((r.body || {}).messages) || []).join("; ") };
 }
@@ -275,7 +312,23 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
     const st = teamState(state, team.name);
     const lines = [], plan = [];
     if (!snap.teams[team.name]) { errors.push(team.name + ": not found in ESPN league"); continue; }
-    let cookie = null;
+    // Pending claims first (guard data). If the cookie/view is unreadable we still PLAN, but execute nothing: a quiet run
+    // stays quiet (no 15-minute nagging while a browser is logged out), a wanted move is reported as not done.
+    let cookie = null, pendErr = null;
+    try { cookie = cookiesFor(team.profile); PENDING[team.teamId] = await pendingClaims(cookie.header, team.teamId); }
+    catch (e) { pendErr = e.message; PENDING[team.teamId] = { drops: new Set(), adds: new Set(), n: 0 }; }
+    if (process.env.FFL_DEBUG) console.error("PENDING", team.teamId, PENDING[team.teamId].n, [...PENDING[team.teamId].drops], [...PENDING[team.teamId].adds]);
+    if (LINEUP) {
+      // pre-kick lineup gate: no pickups. Logged-out browser → one warning per team per day (the 15-minute pickup runs stay quiet on purpose; a gate that cannot write must say so once).
+      if (pendErr && EXECUTE) { if (!st.loginWarned) { st.loginWarned = todayCT(); saveState(state); lines.push("⚠️ Lineup gate cannot write: " + pendErr + ". Re-login to ESPN in that OpenClaw Chrome window; until then the Sunday/Thursday lineup jobs and this gate are blind."); errors.push(team.name + ": " + pendErr); } report.push({ team: team.name, lines, plan }); continue; }
+      try {
+        const E = await engine(team.name); const ls = await syncLineup(team, cookie, E, snap, true);
+        if (ls.moves.length) { lines.push((EXECUTE ? "🔁 Lineup: " : "DRY RUN 🔁 Lineup: ") + ls.moves.join(", ") + " (" + ls.status + ")", "why: " + ls.why); plan.push({ kind: "lineup", moves: ls.moves, why: ls.why, gain: ls.gain }); if (EXECUTE && ls.status === "set") acted.push(team.name); log(team.name + " lineup-gate " + JSON.stringify(ls)); }
+        else if (ls.held) log(team.name + " lineup-gate held " + JSON.stringify(ls));
+      } catch (e) { lines.push("⚠️ Lineup gate: " + e.message); errors.push(team.name + ": lineup gate " + e.message); log(team.name + " lineup-gate error " + e.message); }
+      report.push({ team: team.name, lines, plan }); continue;
+    }
+    if (PENDING[team.teamId].n) lines.push("Pending waiver claims: " + PENDING[team.teamId].n + " (their drop men are protected)");
     for (let i = 0; i < MAX_MOVES; i++) {
       if (st.moves >= MAX_DAY) { lines.push("Daily cap reached (" + MAX_DAY + " moves today), nothing more until tomorrow."); break; }
       let E; try { E = await engine(team.name); } catch (e) { errors.push(team.name + ": engine failed: " + e.message); break; }
@@ -285,7 +338,8 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
       plan.push(mv);
       const head = "➕ " + mv.add.name + " " + mv.add.pos + " " + (mv.add.team || "") + " · " + r1(mv.add.mu) + " proj" + (mv.gain != null ? " · " + sgn(mv.gain) + " this week" : "");
       const dropL = mv.irMove ? "🩹 " + mv.irMove.name + " to the IR slot first (opens the spot, no drop)" : mv.drop ? "➖ " + mv.drop.name + " " + mv.drop.pos + " · ROS #" + (mv.drop.ros != null ? mv.drop.ros : "–") : "open roster spot, no drop";
-      if (!EXECUTE) { lines.push("DRY RUN " + head, dropL, "why: " + plain(mv.why)); break; }
+      if (!EXECUTE) { lines.push("DRY RUN " + head, dropL, "why: " + plain(mv.why)); if (pendErr) lines.push("(pending waiver claims not read: " + pendErr + ")"); break; }
+      if (pendErr) { lines.push("⚠️ Wanted " + head, dropL, "not done: pending waiver claims unreadable (" + pendErr + "), a claim's drop man must stay rostered."); errors.push(team.name + ": " + pendErr); break; }
       try {
         cookie = cookie || cookiesFor(team.profile);
         const res = await execMove(team, cookie, snap, mv);
@@ -307,7 +361,7 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
   if (WANT_JSON) { console.log(JSON.stringify({ when: nowCT(), week: snap.scoringPeriodId, execute: EXECUTE, report, errors }, null, 1)); return; }
   const nothing = !acted.length && !errors.length && report.every(r => !r.plan.length);
   if (nothing) { console.log(HEARTBEAT ? "🧲 Wire check · " + weekTxt + " · " + nowCT() + " · both teams checked, nothing on the wire clears the bar." : "NO_REPLY"); return; }
-  const out = ["🧲 Wire pickup · " + weekTxt + " · " + nowCT() + (EXECUTE ? "" : " · DRY RUN")];
+  const out = [(LINEUP ? "🔁 Lineup gate · " : "🧲 Wire pickup · ") + weekTxt + " · " + nowCT() + (EXECUTE ? "" : " · DRY RUN")];
   report.forEach(r => { out.push("", r.team, ...r.lines); });
   if (errors.length) out.push("", "Needs a look: " + errors.join(" · "));
   console.log(out.join("\n"));

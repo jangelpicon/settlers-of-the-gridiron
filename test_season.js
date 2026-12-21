@@ -1447,6 +1447,21 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(fxOrder.every((t, k) => ESPN_W4[t].seed === k + 1), "standings → seeds reproduce ESPN's playoffSeed 1–9 exactly (win % first — 3-0 over 3-1 — then points): " + fxOrder.join(" > "));
   const pcut = settings.playoffTeamCount;
   assert(LF.spec.games.length === 0 && Object.entries(LF.byTeam).every(([t, x]) => x.playoff === (ESPN_W4[t].seed <= pcut ? 1 : 0)), "no games left → the top-" + pcut + " seeds make the bracket with certainty, the rest never do");
+  // --- points tiebreak in the exact clinch math (Jose 2026-12-21 "did I clinch #1 seed? dashboard doesn't show if I did") ---
+  // W15 2026: ur done and PapasCabezas both headed to 11-3; the points gap (1,875 vs 1,748 + one Monday player) was out of reach, yet
+  // the page printed no * because a tied record always counted as "tied". Two teams whose games are all final order by points; a team
+  // with a game still open stays tied, so the exact letter waits for the last kick while the dashed hold letter shows it today.
+  {
+    const SP = { teams: ["A", "B", "C", "D"], w0: [5, 5, 2, 2], g0: [7, 6, 7, 6], pf0: [0, 0, 0, 0], games: [[1, 3]], playoffTeams: 2, byes: 1, condGames: [0] };   // B–D still to play; D wins → A and B both 5-2
+    const noPts = T.playoffExact(SP, { 0: "A" }), ptsA = T.playoffExact(SP, { 0: "A" }, [1000, 900, 500, 500]), ptsB = T.playoffExact(SP, { 0: "A" }, [900, 1000, 500, 500]);
+    must(noPts && noPts.per[0].clinched && noPts.per[1].clinched && !noPts.per[0].one && !noPts.per[1].one && !noPts.per[0].bye && !noPts.per[1].bye, "exact math without points: two 5-2 teams are tied — both clinched a berth, neither the bye or the #1 seed");
+    must(ptsA && ptsA.per[0].one && ptsA.per[0].bye && !ptsA.per[1].one && !ptsA.per[1].bye, "all games final, A leads on points → A clinched the #1 seed (and the bye), B neither");
+    must(ptsB && ptsB.per[1].one && ptsB.per[1].bye && !ptsB.per[0].one && !ptsB.per[0].bye, "all games final, B leads on points → B clinched the #1 seed, A neither");
+    const open = T.playoffExact(SP, {}, [1000, 900, 500, 500]);
+    must(open && !open.per[0].one && !open.per[1].one && !open.per[0].bye, "B still has a game open → the A/B points tiebreak is not applied yet (no #1 seed, no bye for either)");
+    const pct = T.playoffExact({ teams: ["A", "B", "C"], w0: [7, 7, 1], g0: [13, 14, 14], pf0: [0, 0, 0], games: [], playoffTeams: 2, byes: 1, condGames: [] }, {}, [100, 900, 50]);
+    must(pct && pct.per[0].one && !pct.per[1].one, "records compare as win %: 7-6 clinches the #1 seed over 7-7 even with fewer points");
+  }
   T.setHistory(histReal);
   { // positive control: W4 still to play, ur done 1-2 — the bracket spot rides on the game, so the stake must be clearly positive
     const fx4 = FX_ROWS.map(r => r.w === 4 && r.away ? Object.assign({}, r, { winner: "UNDECIDED", hp: 0, ap: 0 }) : r);

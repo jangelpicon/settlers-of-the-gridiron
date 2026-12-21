@@ -1340,10 +1340,17 @@
   // decided (Jose 2026-12-07 'I already won so why does it say I need 1 win'): { gameIndex: "H"|"A"|"T" } — this week's matchups whose
   // every player is final. ESPN only stamps the week's winner on Tuesday; a game that is over on Sunday night is a finished game for the
   // clinch math too, not a coin flip. Decided games are folded into the base record and leave the enumeration (and the scenarios).
-  function playoffExact(spec, decided){
+  function playoffExact(spec, decided, pts){
     const T = spec.teams.length, P0 = Math.min(spec.playoffTeams, T), byes = spec.byes||0; decided = decided || {};
     const cw = (spec.condGames||[]).filter(gi=>!decided[gi]), order = cw.concat(spec.games.map((g,i)=>i).filter(i=>!cw.includes(i) && !decided[i]));
     const G = order.length; if (G > 18) return null;
+    // Points tiebreak (Jose 2026-12-21 "did I clinch #1 seed? dashboard doesn't show if I did"): seeds break a tied record on total
+    // points, so two teams whose games are ALL final are ordered by pts (when given), not left "tied" — without this the page could
+    // never print the * for an 11-3 pair even with the points gap out of reach. A team with any game still open stays tied (its points
+    // are unknown), so the exact letters wait for the last kick and the dashed hold letter shows it today.
+    const busy = spec.teams.map(()=>false); order.forEach(gi=>{ const [a,b] = spec.games[gi]; busy[a] = true; busy[b] = true; });
+    // Records compare as win % (ESPN seeds 7-6 over 7-7 — a sat week leaves the season at 13 or 14 games), by cross-multiplication: no float ties.
+    const gF = spec.teams.map((t,i)=>spec.g0[i] + spec.games.filter(g=>g[0]===i||g[1]===i).length);
     const w0 = spec.w0.slice(); Object.keys(decided).forEach(gi=>{ const [a,b] = spec.games[gi], r = decided[gi]; if (r==="H") w0[a]++; else if (r==="A") w0[b]++; else { w0[a] += .5; w0[b] += .5; } });
     const goals = { berth: P0, bye: byes, one: 1 };
     const safeAll = {}, deadAll = {}; Object.keys(goals).forEach(k=>{ safeAll[k] = spec.teams.map(()=>true); deadAll[k] = spec.teams.map(()=>true); });
@@ -1355,7 +1362,7 @@
       for (let q=0;q<G;q++){ const [a,b] = spec.games[order[q]]; if (m>>q & 1){ wins[a]++; own[a]++; } else { wins[b]++; own[b]++; } }
       const wm = m & maskCW; const bw = byWeek[wm] = byWeek[wm] || { safe: { berth: spec.teams.map(()=>true), bye: spec.teams.map(()=>true), one: spec.teams.map(()=>true) }, dead: { berth: spec.teams.map(()=>true), bye: spec.teams.map(()=>true), one: spec.teams.map(()=>true) } };
       for (let i=0;i<T;i++){
-        let above = 0, tied = 0; for (let j=0;j<T;j++){ if (j===i) continue; if (wins[j]>wins[i]) above++; else if (wins[j]===wins[i]) tied++; }
+        let above = 0, tied = 0; for (let j=0;j<T;j++){ if (j===i) continue; const lhs = wins[j]*gF[i], rhs = wins[i]*gF[j]; if (lhs>rhs) above++; else if (lhs===rhs){ if (pts && !busy[i] && !busy[j] && pts[j]!==pts[i]){ if (pts[j]>pts[i]) above++; } else tied++; } }
         Object.keys(goals).forEach(k=>{ const K = goals[k]; const safe = K>0 && above+tied < K, dead = above >= K;
           if (!safe){ safeAll[k][i] = false; bw.safe[k][i] = false; } if (!dead){ deadAll[k][i] = false; bw.dead[k][i] = false; } });
         const kk = own[i], cm = clinchK[i], safeB = above+tied < P0; cm.set(kk, (cm.has(kk) ? cm.get(kk) : true) && safeB);
@@ -1410,7 +1417,7 @@
     // Live standings (Jose 2026-12-06 'this should use live stats'): a matchup that has kicked off counts at the Scoreboard's live score
     // (points so far + rest of the projection) — W-L, PF/PA, streak and the seeds move with Sunday, like ESPN's live standings.
     // The odds stay exact over completed games; a lead is not a clinch until the game is final (finals are folded in below).
-    const wL = spec.w0.slice(), gL = spec.g0.slice(), pfL = spec.pf0.slice(), paL = teams.map(t=>paOf[t]), liveOf = {}, decided = {};
+    const wL = spec.w0.slice(), gL = spec.g0.slice(), pfL = spec.pf0.slice(), pfEx = spec.pf0.slice(), paL = teams.map(t=>paOf[t]), liveOf = {}, decided = {};
     if (out.mode==="season" && P && spec.gameMean) (spec.condGames||[]).forEach(gi=>{ const [a,b] = spec.games[gi], gm = spec.gameMean[gi]; if (!gm) return;
       let LA, LB; try { LA = sbLineup(teams[a], "mu"); LB = sbLineup(teams[b], "mu"); } catch(e){ return; }
       const started = LA.slots.concat(LB.slots).some(x=>played(x.p)); if (!started) return;
@@ -1421,17 +1428,17 @@
       const res = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; if (res==="H") wL[a]++; else if (res==="A") wL[b]++; else { wL[a] += .5; wL[b] += .5; }
       liveOf[a] = { opp: teams[b], pf: gm[0], pa: gm[1], res: res==="T" ? "T" : res==="H" ? "W" : "L", final: fin };
       liveOf[b] = { opp: teams[a], pf: gm[1], pa: gm[0], res: res==="T" ? "T" : res==="A" ? "W" : "L", final: fin };
-      if (fin) decided[gi] = res; });
+      if (fin){ decided[gi] = res; pfEx[a] += gm[0]; pfEx[b] += gm[1]; } });
     out.live = Object.keys(liveOf).length > 0;
     // Clinch letters, scenarios and clinch-with-N count this week's FINAL matchups as finished games (Jose 2026-12-07); games still on the clock stay enumerated.
-    const ex = out.mode==="season" ? playoffExact(spec, decided) : null;
+    const ex = out.mode==="season" ? playoffExact(spec, decided, pfEx) : null;
     // Provisional letters on a live game day (Jose 2026-12-08 'when matchups go live, statuses should update as well' — Monday W13 the z/x/e
     // for PapasCabezas / Knight Moves / SACK OF WHEAT hinged on five Cowboys/Seahawks still to play Monday night, so the exact letters were
     // rightly blank until ~11 PM): the letter a team would hold if EVERY game this week ended at its live projected result — the same
     // assumption as the "If the projections hold" bracket. Exact letters stay exact; the provisional one prints as a dashed gold letter,
     // like a PROJ number, and turns solid when the games are final.
     let exH = null;
-    if (out.mode==="season" && out.live && spec.gameMean){ const dh = {}; let allH = true; (spec.condGames||[]).forEach(gi=>{ const gm = spec.gameMean[gi]; if (!gm){ allH = false; return; } dh[gi] = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; }); if (allH) exH = playoffExact(spec, dh); }
+    if (out.mode==="season" && out.live && spec.gameMean){ const dh = {}, pfH = spec.pf0.slice(); let allH = true; (spec.condGames||[]).forEach(gi=>{ const gm = spec.gameMean[gi]; if (!gm){ allH = false; return; } const [a,b] = spec.games[gi]; pfH[a] += gm[0]; pfH[b] += gm[1]; dh[gi] = gm[0]>gm[1] ? "H" : gm[1]>gm[0] ? "A" : "T"; }); if (allH) exH = playoffExact(spec, dh, pfH); }
     const letterOf = e => e ? (e.one ? "*" : e.bye ? "z" : e.clinched ? "x" : e.eliminated ? "e" : "") : "";
     const order = simSeedOrder(T, wL, gL, pfL);
     const liveStreak = (s, lv) => { if (!lv) return s; const m = /^([WLT])(\d+)$/.exec(s||""); if (lv.res==="T") return "T1"; return m && m[1]===lv.res ? lv.res+(Number(m[2])+1) : lv.res+"1"; };

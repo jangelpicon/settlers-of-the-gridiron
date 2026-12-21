@@ -22,13 +22,22 @@ if ! mkdir "$MYLOCK" 2>/dev/null; then
 fi
 echo $$ > "$MYLOCK/pid"; trap 'rm -rf "$MYLOCK"' EXIT
 STAMP="$(date '+%F %T %Z')"
+# SACK OF WHEAT shut-off (Jose 2026-12-20: "ur done is still active with its current settings and SOW is shut off"). SOW is
+# out of the playoffs; Week 15 is its last game, Monday Dec 21 (MNF) its last pickup window. From Tue Dec 22 00:00 CT this job
+# runs for ur done only. The pending SOW waiver claim (Prescott for Higbee) is never touched: wire_pickup.js protects a
+# pending claim's drop man anyway. FFL_FREEZE_AT overrides the date for testing.
+FREEZE_AT="${FFL_FREEZE_AT:-2026-12-22 00:00:00}"
+TEAM_ARGS=()
+if [ "$(date +%s)" -ge "$(date -j -f '%Y-%m-%d %H:%M:%S' "$FREEZE_AT" +%s)" ]; then TEAM_ARGS=(--team "ur done"); fi
 if ! python3 tools/sync_league.py >logs/wire_pickup.sync.out 2>&1; then
   echo "⚠️ Wire pickup $STAMP: ESPN roster sync failed, no moves made. $(tail -1 logs/wire_pickup.sync.out)"; exit 0
 fi
 if ! FFL_SKIP_MATCHUPS=1 python3 tools/refresh_projections.py >logs/wire_pickup.proj.out 2>&1; then
   echo "⚠️ Wire pickup $STAMP: projection/injury refresh failed, no moves made (stale injury flags are not acted on). $(tail -1 logs/wire_pickup.proj.out)"; exit 0
 fi
-OUT="$(NODE_PATH=./node_modules node tools/wire_pickup.js --execute "$@" 2>logs/wire_pickup.err)"; RC=$?
+: > logs/wire_pickup.err     # fresh stderr per run, so a crash report never quotes a previous run
+# ${arr[@]+"${arr[@]}"}: macOS bash 3.2 + set -u treats an EMPTY array expansion as unbound (crashed 2026-12-20 11:47)
+OUT="$(NODE_PATH=./node_modules node tools/wire_pickup.js --execute ${TEAM_ARGS[@]+"${TEAM_ARGS[@]}"} "$@" 2>logs/wire_pickup.err)"; RC=$?
 echo "$STAMP rc=$RC $(printf '%s' "$OUT" | head -1)" >> logs/wire_pickup.runs.log
 if [ "$RC" != 0 ]; then echo "⚠️ Wire pickup $STAMP crashed (rc=$RC): $(tail -1 logs/wire_pickup.err)"; exit 0; fi
 printf '%s\n' "$OUT"
