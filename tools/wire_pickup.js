@@ -362,7 +362,7 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
   const nothing = !acted.length && !errors.length && report.every(r => !r.plan.length);
   if (nothing) { console.log(HEARTBEAT ? "🧲 Wire check · " + weekTxt + " · " + nowCT() + " · both teams checked, nothing on the wire clears the bar." : "NO_REPLY"); return; }
   const out = [(LINEUP ? "🔁 Lineup gate · " : "🧲 Wire pickup · ") + weekTxt + " · " + nowCT() + (EXECUTE ? "" : " · DRY RUN")];
-  report.forEach(r => { out.push("", r.team, ...r.lines); });
+  report.forEach(r => { if (r.lines.length) out.push("", r.team, ...r.lines); });   // a team with nothing to say gets no empty block (gate post 2026-12-21)
   if (errors.length) out.push("", "Needs a look: " + errors.join(" · "));
   console.log(out.join("\n"));
 })().catch(e => { log("fatal " + (e.stack || e.message)); console.log("⚠️ Wire pickup crashed: " + e.message); });
