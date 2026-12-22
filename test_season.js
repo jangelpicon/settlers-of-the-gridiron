@@ -2014,7 +2014,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
     const H = T.horizonWeights(rosters.me);
     assert(H && H.odds!=null && H.odds>=0 && H.odds<=1, "lens reads my playoff odds from the simulator (" + (H && H.odds) + ")");
-    const regW = Object.keys(H.weeks).map(Number).filter(k=>k<=H.reg && !H.sits.includes(k)), poW = Object.keys(H.weeks).map(Number).filter(k=>H.playoff.includes(k));
+    const regW = Object.keys(H.weeks).map(Number).filter(k=>k<=H.reg && !H.sits.includes(k)), poW = Object.keys(H.weeks).map(Number).filter(k=>H.playoff.includes(k) && !H.sits.includes(k));
+    // 2026-12-22: a first-round playoff bye is a sit too (ur done, #1 seed, W16) — the schedule row has no opponent, the week weighs 0.
+    const poBye = (histReal.schedule||[]).filter(r=>r.w>=season.week && H.playoff.includes(r.w) && ((r.home===rosters.me && r.away==null) || (r.away===rosters.me && r.home==null))).map(r=>r.w);
+    must(poBye.every(k=>H.sits.includes(k) && H.weeks[k]===0), "a playoff-week bye is a sit and weighs 0 (" + (poBye.join(",") || "none for me") + ")");
     assert(poW.length>0 && poW.every(k=>Math.abs(H.weeks[k]-H.odds)<1e-9), "a playoff week weighs my playoff odds (" + poW.join(",") + ")");
     assert(regW.every(k=>Math.abs(H.weeks[k]-(1-T.LENS_REG*H.odds))<1e-9), "a regular-season week weighs 1 − " + T.LENS_REG + " × odds (the seeding term)");
     assert(H.sits.every(k=>H.weeks[k]===0), "a week I sit weighs 0 (" + (H.sits.join(",")||"none left") + ")");
@@ -2027,6 +2030,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     assert(H0 && H0.odds==null && Object.values(H0.weeks).every(v=>v===1), "no league schedule → neutral weights (every week 1), the lens is plain availability");
     T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal);
     const firstPO = Math.min(...H.playoff);
+    const fxPO = H.playoff.find(k=>k > season.week); // first playoff week still AHEAD — once the playoffs start, a return this week is "already back" and carries no lens (2026-12-22, W16)
     const dated = []; Object.keys(rosters.teams).forEach(t=>rosters.teams[t].forEach(p=>{ const q = T.infoFor(p, t); if (q.horizon) dated.push({ t, q }); }));
     const datedBefore = dated.filter(x=>x.q.horizon.ret < firstPO);
     assert(dated.every(x=>x.q.horizon.team===x.t && (x.q.horizon.odds==null || Math.abs(x.q.horizon.odds - T.playoffOddsOf(x.t))<1e-9)), "the lens uses the owning team's own playoff odds (" + dated.length + " dated players league-wide)");
@@ -2058,14 +2062,14 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
     const wt2 = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");
     assert(/🎯 Playoff lens · in \d+(\.\d+)?% ·/.test(wt2) && /Wk \d+(–\d+)? ×[\d.]+/.test(wt2), "Waivers tab shows the lens line: odds + per-span week weights");
     // synthetic: the same hurt player, locked team vs long shot — a return for the playoffs is worth more to the locked team
-    {
+    if (fxPO == null) console.log("  (no playoff week left after W" + season.week + " — lens fixture skipped)"); else {
       const fx = { name: "Lens Fixture", pos: "RB", team: "DET" };
       const S2 = JSON.parse(JSON.stringify(season)), MU2 = JSON.parse(JSON.stringify(matchups));
       const row = S2.ros.find(r=>r.pos==="RB" && r.rank>=60 && r.rank<=120); row.name = fx.name; row.n = T.norm(fx.name); row.team = "DET";
       // six healthy games at an RB1 clip, then the injury game — the median (18.0) ignores the 2.1
       MU2.playerForm[row.n] = { pos: "RB", team: "DET", n: 7, actAvg: 15.7, log: [[2,"X",18.0],[3,"X",18.0],[4,"X",17.5],[5,"X",19.2],[6,"X",16.9],[7,"X",18.0],[8,"X",2.1]] };
       const mdy = ms => new Date(ms).toLocaleDateString("en-US", { month: "numeric", day: "numeric" });
-      S2.injuries[row.n] = { code: "O", note: "Knee · back ~" + mdy(kick + 7*86400000*(firstPO - season.week)) };
+      S2.injuries[row.n] = { code: "O", note: "Knee · back ~" + mdy(kick + 7*86400000*(fxPO - season.week)) };
       T.inject(S2, rosters, exclusions, tradeLog, projections, espnPool, MU2, histReal);
       // 2026-12-15 (W15): an eliminated team with exactly one game left is valued by the one-game lens, which takes precedence
       // over the return-date lens (horizon stays null, Jose 2026-12-08) — SACK OF WHEAT at 0% was picked as the long shot here
@@ -2075,7 +2079,7 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       const byOdds = Object.keys(rosters.teams).map(t=>({ t, o: T.playoffOddsOf(t) })).filter(x=>x.o!=null && multiWeek(x.t)).sort((a,b)=>b.o-a.o);
       const lockT = byOdds.length ? byOdds[0].t : rosters.me, shotT = byOdds.length > 1 && byOdds[byOdds.length-1].o < byOdds[0].o ? byOdds[byOdds.length-1].t : null;
       const lock = T.infoFor(fx, lockT), shot = shotT ? T.infoFor(fx, shotT) : null;
-      assert(!!lock.horizon && lock.horizon.ret===firstPO, "fixture: a return in Week " + firstPO + " reads as a playoff-week return (" + (lock.horizon && lock.horizon.ret) + ")");
+      assert(!!lock.horizon && lock.horizon.ret===fxPO, "fixture: a return in Week " + fxPO + " reads as a playoff-week return (" + (lock.horizon && lock.horizon.ret) + ")");
       if (shot && lock.horizon && shot.horizon) assert(lock.horizon.f > shot.horizon.f && lock.rosEff < shot.rosEff, "a player back for the playoffs is worth more to the locked team (" + lockT + ": f " + lock.horizon.f + " → #" + lock.rosEff + ") than to the long shot (" + shotT + ": f " + shot.horizon.f + " → #" + shot.rosEff + ")");
       else if (shot) assert(false, "fixture: lock and long shot both carry a return-date lens (" + lockT + " " + (lock.horizon ? "yes" : "no") + ", " + shotT + " " + (shot.horizon ? "yes" : "no") + ")");
       else console.log("  (no long shot with more than one game left and lower odds than " + lockT + " — lock-vs-long-shot comparison not reproducible)");
@@ -2262,7 +2266,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       must(!dropsHim && !new RegExp("Drop " + rx(te.name).source).test(d.getElementById("tab-waivers").textContent), "the claim sheet never names " + te.name + " as a drop while he is out with a return date");
       // His slot already scored (game final): no this-week hole row, the context line says the slot is locked and he is a keep.
       const pjK = hurt(projections, 0); /* his game is final and he scored 0 */ const g = pjK.games && pjK.games[te.team]; let kicked = false;
-      if (g){ g.kick = new Date(Date.now() - 3 * 3600000).toISOString().replace(/\.\d+Z?$/, "Z"); g.state = "post"; g.status = "Final"; kicked = true; Object.values(pjK.players).forEach(q => { if (q && q.team === te.team && q.actual == null) q.actual = 0; }); } // a final game has a score for everyone who played it
+      // The fake kick must stay inside THIS NFL week: weekStartMs() is the Tuesday before the earliest kick, so a kick pushed to
+      // Monday night (the 2 AM Tuesday gate, 2026-12-22) made the page read the week as last week and every return week came out +1.
+      if (g){ g.kick = new Date(Math.max(Date.now() - 3 * 3600000, tue.getTime() + 3600000)).toISOString().replace(/\.\d+Z?$/, "Z"); g.state = "post"; g.status = "Final"; kicked = true; Object.values(pjK.players).forEach(q => { if (q && q.team === te.team && q.actual == null) q.actual = 0; }); } // a final game has a score for everyone who played it
       if (kicked){
         T.inject(season, rosters, exclusions, tradeLog, pjK, espnPool, matchups, histReal);
         const t3 = rosters.teams[rosters.me].map(T.info).find(p => p.n === te.n), LS3 = T.lastSheet(), wt = d.getElementById("tab-waivers").textContent.replace(/\s+/g, " ");

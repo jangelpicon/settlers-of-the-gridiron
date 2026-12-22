@@ -910,11 +910,13 @@
   function weekOfDate(ms){ const ws = weekStartMs(); if (ws==null || ms==null) return null; return S.week + Math.floor((ms - ws) / (7*86400000)); }
   // Weight of every remaining NFL week for a team: 0 when it sits, 1 − LENS_REG×odds in the regular season, odds in the
   // playoffs; all 1 when there is no simulator (no schedule/settings) — then the lens is plain availability.
+  // A sit is any schedule row with no opponent — the regular-season odd-team-out AND a first-round playoff bye
+  // (2026-12-22, ur done #1 seed sits W16: his players' W16 points count for nobody, so that week weighs 0, not his odds).
   function horizonWeights(team){
     if (!S || S.week==null) return null;
     const last = lastNflWeek(), reg = (SETTINGS && SETTINGS.regularSeasonWeeks) || last, po = new Set(playoffWeeks());
     const odds = team ? playoffOddsOf(team) : null;
-    const sits = new Set(((HIST && HIST.schedule) || []).filter(r=>r.w>=S.week && r.w<=reg && ((r.home===team && r.away==null) || (r.away===team && r.home==null))).map(r=>r.w));
+    const sits = new Set(((HIST && HIST.schedule) || []).filter(r=>r.w>=S.week && r.w<=last && ((r.home===team && r.away==null) || (r.away===team && r.home==null))).map(r=>r.w));
     const weeks = {}; for (let k=S.week; k<=last; k++) weeks[k] = sits.has(k) ? 0 : odds==null ? 1 : po.has(k) ? odds : k<=reg ? 1 - LENS_REG*odds : 1;
     return { weeks, odds, sits:[...sits].sort((a,b)=>a-b), reg, playoff:[...po].sort((a,b)=>a-b), last };
   }
