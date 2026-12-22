@@ -1326,7 +1326,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   const realSat = histReal.schedule.filter(r => r.w === histReal.currentWeek && r.home && !r.away).map(r => r.home);
   sbPanels = [...sbEl().querySelectorAll(".panel.sb-game")];
   assert(sbPanels.length === realGames.length && realGames.every(g => sbPanels.some(p => (p.dataset.a === g.home && p.dataset.b === g.away) || (p.dataset.a === g.away && p.dataset.b === g.home))), "real data: one panel per week-" + histReal.currentWeek + " matchup (" + sbPanels.length + "), each pairing the scheduled teams");
-  assert(realSat.every(t => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "( 🐑)? sits this week").test(sbEl().textContent)), "real data: the sitting team is named (" + (realSat.join(", ") || "none") + ")");
+  // Playoffs (2026-12-22, W16): two byes + the odd team out all sit, printed as one list — "A, B, C sit this week".
+  { const sbT = sbEl().textContent.replace(/\s+/g, " "), sitLine = /([^.]*?) sits? this week/.exec(sbT);
+    assert(!!sitLine && realSat.every(t => sitLine[1].indexOf(t) >= 0) && (realSat.length !== 1 || / sits this week/.test(sbT)), "real data: the sitting team" + (realSat.length > 1 ? "s are" : " is") + " named (" + (realSat.join(", ") || "none") + ")"); }
   assert(sbPanels.every(p => p.querySelectorAll(".gm .row.grid").length === 9 && sbWp(p) != null), "real data: every panel compares 9 slots and carries a win probability");
   const coSb = T.currentOpponent();
   if (coSb && coSb.opp){
@@ -1421,7 +1423,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(Math.abs(zm) < 0.1 && Math.abs(zv - 1) < 0.15, "normal draws are standard normal (mean " + zm.toFixed(3) + ", var " + zv.toFixed(3) + ")");
   const champSum = c2.reduce((a, b) => a + b, 0), poSum = Object.values(L2.byTeam).reduce((a, x) => a + x.playoff, 0);
   assert(Math.abs(champSum - 1) < 1e-9 && Math.abs(poSum - settings.playoffTeamCount) < 1e-9, "every simulated season crowns exactly one champion and seeds exactly " + settings.playoffTeamCount + " playoff teams");
-  assert(L2.spec.games.length > 0 && L2.spec.games.every(g => g[2] >= histReal.currentWeek && g[2] <= settings.regularSeasonWeeks), "remaining schedule = undecided weeks " + histReal.currentWeek + "–" + settings.regularSeasonWeeks + " only (" + L2.spec.games.length + " games)");
+  if (histReal.currentWeek > settings.regularSeasonWeeks) assert(L2.spec.games.length === 0, "playoffs (W" + histReal.currentWeek + "): no regular-season games left to simulate (" + L2.spec.games.length + ")");
+  else assert(L2.spec.games.length > 0 && L2.spec.games.every(g => g[2] >= histReal.currentWeek && g[2] <= settings.regularSeasonWeeks), "remaining schedule = undecided weeks " + histReal.currentWeek + "–" + settings.regularSeasonWeeks + " only (" + L2.spec.games.length + " games)");
   const lev = L2.leverage;
   // Paired estimate (2026-12-08): a win can lower title odds only by noise or by a small opponent-shuffle effect (who the 1 and 2
   // seeds draw); with a bye locked the true stake is ~0 and the old split-sample oracle flipped sign on noise two days running.
@@ -1536,8 +1539,21 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(/playoff cut — top \d/.test(lgTxt), "playoff race marks the playoff cut line");
   // remaining strength-of-schedule chart: a row per remaining week + an SOS summary
   const sosSvg = d.querySelector("#tab-league svg.lc[aria-label='Remaining schedule']");
-  assert(sosSvg && /Your remaining schedule/.test(lgTxt), "League tab renders a remaining-schedule chart");
-  assert(/pts\/opponent, .*-hardest of \d/.test(lgTxt), "remaining schedule reports your rest-of-season strength-of-schedule rank");
+  if (histReal.currentWeek > settings.regularSeasonWeeks) assert(!sosSvg && !/Your remaining schedule/.test(lgTxt), "playoffs: the remaining-schedule chart is gone (no regular-season opponents left)");
+  else {
+    assert(sosSvg && /Your remaining schedule/.test(lgTxt), "League tab renders a remaining-schedule chart");
+    assert(/pts\/opponent, .*-hardest of \d/.test(lgTxt), "remaining schedule reports your rest-of-season strength-of-schedule rank");
+  }
+  // live fetch (2026-12-22, phone on two bars: "Load failed"): a dropped connection is retried once, a server status is not
+  { const okRes = { ok: true, status: 200, json: async () => ({ fine: 1 }) };
+    const mk = seq => { let i = 0; const calls = []; const f = (u, o) => { calls.push(o && o.signal ? "signal" : "nosignal"); const s = seq[Math.min(i++, seq.length - 1)]; return s === "drop" ? Promise.reject(new TypeError("Load failed")) : Promise.resolve(s); }; f.calls = calls; return f; };
+    const fDrop = mk(["drop", okRes]), fBad = mk([{ ok: false, status: 503, json: async () => ({}) }, okRes]), fOk = mk([okRes]);
+    const r1 = await T.fetchJson("https://x.test/a", null, fDrop).then(v => v, e => "ERR " + e.message);
+    const r2 = await T.fetchJson("https://x.test/a", null, fBad).then(v => v, e => "ERR " + e.message);
+    const r3 = await T.fetchJson("https://x.test/a", null, fOk).then(v => v, e => "ERR " + e.message);
+    must(r1 && r1.fine === 1 && fDrop.calls.length === 2, "a dropped live fetch is retried once and succeeds (" + fDrop.calls.length + " tries)");
+    must(/^ERR x\.test 503$/.test(r2) && fBad.calls.length === 1, "a server error is not retried (" + r2 + ", " + fBad.calls.length + " try)");
+    must(r3 && r3.fine === 1 && fOk.calls.length === 1 && fOk.calls.every(c => c === "signal"), "a clean fetch is one try with a timeout signal"); }
   // luck chart: one diverging bar per team (record vs deserved wins), buy-low/sell-high framing
   const luckSvg = d.querySelector("#tab-league svg.lc[aria-label='Luck']");
   assert(luckSvg && /Luck — record vs what the scores deserved/.test(lgTxt), "League tab renders a luck chart");

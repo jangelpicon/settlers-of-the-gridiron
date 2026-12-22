@@ -304,9 +304,14 @@
     return { generated: new Date().toLocaleString("en-US",{timeZone:"America/Chicago",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"}) + " CT", generatedMs: Date.now(), week, season: SEASON,
       sources: { espn: Object.keys(players).filter(k=>players[k].espn!=null).length, sleeper: Object.keys(players).filter(k=>players[k].sleeper!=null).length, games: Object.keys(games).length }, games, players };
   }
-  function fetchJson(url, headers){
-    const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 12000);
-    return fetch(url, { headers: headers||{}, signal: ctl.signal }).then(r=>{ if (!r.ok) throw new Error(url.split("/")[2]+" "+r.status); return r.json(); }).finally(()=>clearTimeout(t));
+  // One retry with a longer window (2026-12-22): on two bars Safari dropped the ~1.7 MB ESPN payload mid-stream ("Load failed")
+  // and the header went straight to the snapshot. A server answer (4xx/5xx) is final; a dropped connection or a timeout gets one
+  // more try at 20 s before the page falls back. fetchImpl is only for tests.
+  function fetchJson(url, headers, fetchImpl){
+    const f = fetchImpl || fetch;
+    const once = ms => { const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), ms);
+      return f(url, { headers: headers||{}, signal: ctl.signal }).then(r=>{ if (!r.ok) throw new Error(url.split("/")[2]+" "+r.status); return r.json(); }).finally(()=>clearTimeout(t)); };
+    return once(12000).catch(e=>{ if (/ \d{3}$/.test(e && e.message || "")) throw e; return once(20000); });
   }
   async function fetchLive(week){
     const sb0 = await fetchJson("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard");
@@ -3993,7 +3998,7 @@
     dropOrder:()=>{ const me = myTeam(); const bench = ladderBench(me); return dropOrder(me, bench); }, fitNote, scarcityPool, ladderBench, irHolders, hurtKeep, hurtKeeps, lineupImpact, dropCandidate, dropVerdict, opensHole, holeWeek, swapGain, thisWeekHoles, thisWeekLineup, weekLive, keptNote, keptForNextWeek,
     winProbAt, winProbSeries, winLogPoints, setWinLog:(w)=>{ WPL=w||null; }, wouldStartHealthy, rentalImpact, setWaiverSub:(sub,pos)=>{ if (sub) WSUB = sub; if (pos!=null) WALLPOS = pos; renderWaivers(); }, getWaiverSub:()=>({ sub:WSUB, pos:WALLPOS }), topScorersThisWeek:(qb)=>{ const me = myTeam(); return topScorersThisWeek(me, freeAgents().filter(p=>!undraftable(p)), lineupKey(), !!qb); }, TOP_WEEK, TOP_WEEK_QB, rentalRows:(pos)=>rentalRows(myTeam(), freeAgents().filter(p=>!undraftable(p)), pos, lineupKey()), shakyStarters:()=>weekStarters(myTeam(), lineupKey()).filter(s=>shaky(s.p) && !["K","DST"].includes(s.p.pos)), STREAM_ROWS,
     setTeamParam:(qs)=>{ applyTeamParam(qs); buildIndex(); renderAll(); },
-    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), bracketView, renderBracket:()=>renderBracket(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
+    playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), bracketView, renderBracket:()=>renderBracket(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, fetchJson, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
     benchSkill:()=>{ const me = myTeam(); const bench = ladderBench(me); return bench.filter(p=>!["K","DST"].includes(p.pos)); },
     waiverBoard:(list)=>{ const me = myTeam(); const bench = ladderBench(me); return waiverBoard(me, bench, list || freeAgents().filter(p=>!undraftable(p))); } };
   if (!window.__seasonNoAutoLoad) load();
