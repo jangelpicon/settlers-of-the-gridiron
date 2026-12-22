@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-22",
- "source": "ESPN league 882823976 sync 2026-12-22 07:27 CST",
+ "source": "ESPN league 882823976 sync 2026-12-22 11:11 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -718,7 +718,7 @@
     "pos": "WR",
     "team": "ATL",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Trey McBride",
@@ -768,7 +768,7 @@
     "pos": "WR",
     "team": "BUF",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Jaylen Warren",
@@ -789,7 +789,7 @@
     "pos": "QB",
     "team": "TEN",
     "irOk": true,
-    "slot": "BN"
+    "slot": "QB"
    },
    {
     "name": "Tampa Bay Buccaneers",
@@ -810,7 +810,7 @@
     "pos": "QB",
     "team": "JAX",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    }
   ],
   "PapasCabezas": [
