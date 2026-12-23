@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-22",
- "source": "ESPN league 882823976 sync 2026-12-22 15:00 CST",
+ "source": "ESPN league 882823976 sync 2026-12-22 18:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -869,7 +869,7 @@
     "pos": "QB",
     "team": "WAS",
     "irOk": true,
-    "slot": "QB"
+    "slot": "BN"
    },
    {
     "name": "T.J. Hockenson",
@@ -883,7 +883,7 @@
     "pos": "QB",
     "team": "HOU",
     "irOk": true,
-    "slot": "BN"
+    "slot": "QB"
    },
    {
     "name": "Tyler Allgeier",
