@@ -64,7 +64,6 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // Doubtful counts as sidelined here too: FantasyPros omits him from the weekly ranks and ESPN/Sleeper zero him, the same data
   // state as OUT (Goedert, D "back ~12/6", held the deploy 12/3 and 12/4 2026). The page already cuts D to 25% with a zero floor.
   const sidelined = p => p.onBye || /^(D|O|IR|SUSP)$/.test(p.injLive || "") || (p.inj && /^(D|O|IR|SUSP)$/.test(p.inj.code)) || p.noTeam;
-  assert(me0.filter(p => ["QB","RB","WR","TE"].includes(p.pos) && !sidelined(p)).every(p => p.wkRank != null), "every skill player not on bye / out resolves to a Week " + season.week + " rank (FantasyPros omits bye-week and OUT players; sidelined: " + (me0.filter(sidelined).map(p => p.name).join(", ") || "none") + ")");
   assert(me0.filter(p => p.onBye).every(p => p.wkRank == null || p.pPlay === 0), "bye-week players carry no startable weekly rank (" + (me0.filter(p => p.onBye).map(p => p.name).join(", ") || "none on bye") + ")");
   assert(/consensus ranks/.test(d.getElementById("tab-lineup").textContent), "fallback mode says it is using consensus ranks");
 
@@ -74,6 +73,8 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(projections.sources.espn >= 200 && projections.sources.sleeper >= 200 && projections.sources.games >= 20, "projection snapshot has all three feeds (espn " + projections.sources.espn + ", sleeper " + projections.sources.sleeper + ", games " + projections.sources.games + ")");
   assert(projections.week === season.week, "projections and rankings are for the same week (" + projections.week + ")");
   const me = rosters.teams[rosters.me].map(T.info);
+  // Judged here, not in fallback mode: only the live feed knows a man went OUT after the weekly file (Bucky Irving, file Q, Sleeper O, 2026-12-22).
+  assert(me.filter(p => ["QB","RB","WR","TE"].includes(p.pos) && !sidelined(p)).every(p => p.wkRank != null), "every skill player not on bye / out resolves to a Week " + season.week + " rank (FantasyPros omits bye-week and OUT players; sidelined: " + (me.filter(sidelined).map(p => p.name).join(", ") || "none") + ")");
   assert(me.every(p => typeof p.mu === "number"), "every rostered player gets a predicted-points number");
   assert(me.filter(p => !sidelined(p)).every(p => p.srcs.length >= 2), "every rostered player not on bye / out has at least two independent sources (ESPN / Sleeper / rank-implied; " + me.filter(p => !sidelined(p) && p.srcs.length < 2).map(p => p.name).join(", ") + ")");
   assert(me.filter(p => p.onBye).every(p => p.pPlay === 0 && Math.abs(p.mu) < 0.05), "players on bye predict 0 points with 0 chance to play (" + (me.filter(p => p.onBye).map(p => p.name).join(", ") || "none on bye") + ")");
