@@ -2320,6 +2320,35 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
         if (B.me) must(B.me.rounds.length===B.rounds.length && B.me.rounds.every(rd=>rd.opps.every(o=>o.p>=0 && o.p<=1 && (o.pWin==null || (o.pWin>=0 && o.pWin<=1)))) && B.me.rounds.filter(rd=>!rd.bye).some(rd=>rd.opps.length), "my road: one line per round, opponent odds and win odds in [0,1]");
         T.renderBracket(); const btxt = (d.getElementById("tab-bracket")||{}).textContent||"";
         must(/Bracket/.test(btxt) && /Title odds/.test(btxt) && /Championship/.test(btxt), "Playoffs tab renders the bracket, every round and the title odds");
+        // Next round while this round is open (Jose 2026-12-23 "RD2 matchup projs updating when RD1 starts"): the known side carries its
+        // next-week projection and win odds, the open side its candidates' projections and an odds-weighted field projection, and the two
+        // sides' odds sum to 1. Only when next-week projections are posted for next week; otherwise the sim runs on scoring rate and this skips.
+        { const pcT = p => p==null ? "–" : Math.round(p*100)+"%";
+          const open = B.rounds.flatMap(rd=>rd.games).filter(g=>!g.bye && g.status==="tbd" && (!g.a.tbd || !g.b.tbd) && g.wk===season.week+1);
+          if (!open.length || projections.nextWeek!==season.week+1) console.log("  ok - open next-round matchup projections skipped (no known-vs-TBD game next week, or next-week projections not posted)");
+          else { const ok = open.every(g=>{ const k = g.a.tbd ? g.b : g.a, o = g.a.tbd ? g.a : g.b; return k.proj!=null && k.p!=null && k.p>=0 && k.p<=1 && o.p!=null && Math.abs(k.p+o.p-1)<1e-9 && o.cands.every(c=>c.proj!=null) && o.proj!=null && o.proj>=Math.min(...o.cands.map(c=>c.proj))-1e-9 && o.proj<=Math.max(...o.cands.map(c=>c.proj))+1e-9; });
+            assert(ok, "open next-round game: known side has its next-week proj + win odds, TBD side has candidate projs and a field proj inside their range, odds sum to 1 (" + open.map(g=>{ const k = g.a.tbd ? g.b : g.a, o = g.a.tbd ? g.a : g.b; return k.team+" "+(k.proj!=null?k.proj.toFixed(1):"–")+" "+pcT(k.p)+" vs "+o.label+" "+(o.proj!=null?o.proj.toFixed(1):"–"); }).join("; ") + ")");
+            assert(/field proj/.test(btxt) && /moves as the round before plays/.test(btxt) && /you proj/.test(btxt), "Playoffs tab shows the field projection, the moving-odds note and my projection on the open next-round game"); }
+          // Round 1 live must not touch my Round 2 lineup: this week's locks pin nothing next week and next-week points sort best-first
+          // (2026-12-23: lockAwareLineup pinned kicked-off men and sorted muNext ascending, so my RD2 proj fell 131.9 → 125.6 with no W17 change)
+          if (open.length && projections.nextWeek===season.week+1){ const pjL = JSON.parse(JSON.stringify(projections));
+            Object.values(pjL.games||{}).forEach(g=>{ g.state="in"; g.period=2; g.clock=600; g.status="2nd"; g.kick=new Date(Date.now()-3600e3).toISOString().replace(/\.\d+Z$/,"Z"); });
+            Object.values(pjL.players||{}).forEach(p=>{ if (p && typeof p==="object"){ const b = p.espn!=null ? p.espn : (p.sleeper||0); p.actual = Math.round(b*0.5*10)/10; } });
+            const before = (()=>{ const g = open.find(g=>g.a.team===rosters.me || g.b.team===rosters.me); return g ? (g.a.team===rosters.me ? g.a : g.b).proj : null; })();
+            T.inject(season, rosters, exclusions, tradeLog, pjL, espnPool, matchups, histReal);
+            const meL = rosters.teams[rosters.me].map(T.info), tot = L => L.slots.reduce((a,x)=>a+(x.p && x.p.muNext!=null ? x.p.muNext : 0),0);
+            const lk = T.lockAwareLineup(meL, "muNext"), op = T.optimalLineup(meL, "muNext");
+            assert(meL.some(p=>p.locked) && Math.abs(tot(lk)-tot(op))<1e-9 && tot(op)>0, "with every game live, my next-week lineup ignores this week's locks and equals the optimal next-week lineup (" + tot(lk).toFixed(1) + " vs " + tot(op).toFixed(1) + ")");
+            const BL = T.bracketView(), gL = BL && BL.rounds.flatMap(rd=>rd.games).find(g=>!g.bye && g.status==="tbd" && (g.a.team===rosters.me || g.b.team===rosters.me));
+            const after = gL ? (gL.a.team===rosters.me ? gL.a : gL.b).proj : null;
+            assert(before!=null && after!=null && Math.abs(after-before)<1e-9, "my open next-round projection is unchanged when this week's games go live (" + (before!=null?before.toFixed(1):"–") + " → " + (after!=null?after.toFixed(1):"–") + ")");
+            T.inject(season, rosters, exclusions, tradeLog, projections, espnPool, matchups, histReal); }
+          // Matchup + Lineup tabs while I sit on a playoff bye (Jose 2026-12-23 "I meant in the dashboard tab"): the next-round game with its projections and odds
+          { const NG = T.nextRoundGame(); if (!NG) console.log("  ok - next-round preview skipped (not sitting on a playoff bye in this snapshot)");
+            else { const mt = d.getElementById("tab-matchup").textContent, lt = d.getElementById("tab-lineup").textContent, rxT = s => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+              assert(rxT("Week "+NG.wk+" — "+NG.name).test(mt) && /Win probability\s*\d+%/.test(mt) && /Projected score/.test(mt) && /First-round bye/.test(mt) && !/odd team out this fantasy week/.test(mt), "Matchup tab on a playoff bye shows the next-round game with win odds and a projected score, not the 'odd team out this fantasy week' line (past sat weeks in the history rows may still say odd team out) (" + NG.name + " W" + NG.wk + ", " + (NG.me.p!=null?Math.round(NG.me.p*100)+"%":"–") + ", " + (NG.me.proj!=null?NG.me.proj.toFixed(1):"–") + " vs " + (NG.opp.proj!=null?NG.opp.proj.toFixed(1):"–") + ")");
+              if (NG.opp.tbd) assert(NG.opp.cands.every(c=>rxT(c.team).test(mt)) && /you beat them/.test(mt) && /their proj/.test(mt), "Matchup tab lists every possible opponent with their proj and 'you beat them' odds (" + NG.opp.cands.map(c=>c.team).join(", ") + ")");
+              assert(/Next:/.test(lt) && rxT("Week "+NG.wk).test(lt) && /Matchup tab/.test(lt), "Lineup tab bye banner points at the next-round game"); } } }
       } }
     const V = T.playoffPicture();
     must(!!V && ["season", "playoff", "over"].includes(V.mode), "playoffPicture() builds from the real league data (mode " + (V && V.mode) + ")");
