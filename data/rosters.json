@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-24",
- "source": "ESPN league 882823976 sync 2026-12-24 02:00 CST",
+ "updated": "2026-12-25",
+ "source": "ESPN league 882823976 sync 2026-12-25 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -155,25 +155,11 @@
     "slot": "RB"
    },
    {
-    "name": "Green Bay Packers",
-    "pos": "DST",
-    "team": "GB",
-    "irOk": true,
-    "slot": "DST"
-   },
-   {
     "name": "Jalen Coker",
     "pos": "WR",
     "team": "CAR",
     "irOk": true,
     "slot": "WR"
-   },
-   {
-    "name": "Brandon McManus",
-    "pos": "K",
-    "team": "LAR",
-    "irOk": true,
-    "slot": "K"
    },
    {
     "name": "Bo Nix",
@@ -190,18 +176,32 @@
     "slot": "TE"
    },
    {
-    "name": "Baker Mayfield",
-    "pos": "QB",
-    "team": "TB",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Dak Prescott",
     "pos": "QB",
     "team": "DAL",
     "irOk": true,
     "slot": "QB"
+   },
+   {
+    "name": "Anthony Richardson Sr.",
+    "pos": "QB",
+    "team": "IND",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "New Orleans Saints",
+    "pos": "DST",
+    "team": "NO",
+    "irOk": true,
+    "slot": "DST"
+   },
+   {
+    "name": "Matt Gay",
+    "pos": "K",
+    "team": "LV",
+    "irOk": true,
+    "slot": "K"
    }
   ],
   "Resting Blitz Face": [
@@ -518,7 +518,7 @@
     "pos": "RB",
     "team": "CIN",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
    },
    {
     "name": "Ashton Jeanty",
@@ -546,7 +546,7 @@
     "pos": "TE",
     "team": "DET",
     "irOk": true,
-    "slot": "TE"
+    "slot": "BN"
    },
    {
     "name": "Rhamondre Stevenson",
@@ -574,14 +574,14 @@
     "pos": "TE",
     "team": "SF",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "TE"
    },
    {
     "name": "Kansas City Chiefs",
     "pos": "DST",
     "team": "KC",
     "irOk": true,
-    "slot": "DST"
+    "slot": "BN"
    },
    {
     "name": "Denzel Boston",
@@ -591,18 +591,18 @@
     "slot": "BN"
    },
    {
-    "name": "Xavier Worthy",
-    "pos": "WR",
-    "team": "KC",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
     "name": "Tyler Bass",
     "pos": "K",
     "team": "BUF",
     "irOk": true,
     "slot": "K"
+   },
+   {
+    "name": "Carolina Panthers",
+    "pos": "DST",
+    "team": "CAR",
+    "irOk": true,
+    "slot": "DST"
    }
   ],
   "Knight Moves Ore Else": [
@@ -653,7 +653,7 @@
     "pos": "RB",
     "team": "MIA",
     "irOk": true,
-    "slot": "RB"
+    "slot": "BN"
    },
    {
     "name": "Pittsburgh Steelers",
@@ -667,7 +667,8 @@
     "pos": "RB",
     "team": "SEA",
     "irOk": true,
-    "slot": "BN"
+    "ir": true,
+    "slot": "IR"
    },
    {
     "name": "Caleb Williams",
@@ -703,6 +704,13 @@
     "team": "TEN",
     "irOk": true,
     "slot": "BN"
+   },
+   {
+    "name": "Emanuel Wilson",
+    "pos": "RB",
+    "team": "SEA",
+    "irOk": true,
+    "slot": "RB"
    }
   ],
   "ur done": [
