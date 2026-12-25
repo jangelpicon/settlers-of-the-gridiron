@@ -2350,6 +2350,9 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
               if (NG.opp.tbd) assert(NG.opp.cands.every(c=>rxT(c.team).test(mt)) && /you beat them/.test(mt) && /their proj/.test(mt), "Matchup tab lists every possible opponent with their proj and 'you beat them' odds (" + NG.opp.cands.map(c=>c.team).join(", ") + ")");
               assert(/Next:/.test(lt) && rxT("Week "+NG.wk).test(lt) && /Matchup tab/.test(lt), "Lineup tab bye banner points at the next-round game"); } } }
       } }
+    // Self-updating page (2026-12-24): the running document hashes to the same value as a fresh copy of season.html; any script change differs
+    { const src = T.scriptOf(html); must(!!src && T.srcHash() && T.srcHashOf(src)===T.srcHash(), "version check: the running page's script hash equals a fresh copy of season.html (" + T.srcHash() + ")");
+      must(T.srcHashOf(T.scriptOf(html.replace("__seasonTest = {", "__seasonTest = {/*x*/")))!==T.srcHash(), "version check: a changed script hashes differently"); }
     const V = T.playoffPicture();
     must(!!V && ["season", "playoff", "over"].includes(V.mode), "playoffPicture() builds from the real league data (mode " + (V && V.mode) + ")");
     if (V && V.mode === "season") {

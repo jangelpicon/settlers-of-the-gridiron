@@ -4048,7 +4048,37 @@
     playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), bracketView, bracketViewCached, nextRoundGame, renderBracket:()=>renderBracket(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, fetchJson, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
     benchSkill:()=>{ const me = myTeam(); const bench = ladderBench(me); return bench.filter(p=>!["K","DST"].includes(p.pos)); },
     waiverBoard:(list)=>{ const me = myTeam(); const bench = ladderBench(me); return waiverBoard(me, bench, list || freeAgents().filter(p=>!undraftable(p))); } };
-  if (!window.__seasonNoAutoLoad) load();
+  // ---- Self-updating page (Jose 2026-12-24, Round 1 night: his phone still showed yesterday's Semifinals card). The page re-pulls
+  // data on a timer but never its own code, so a tab left open runs stale for days. Every 15 min, whenever the tab comes back into view
+  // and when Safari restores it from the back/forward cache, fetch season.html fresh and hash its script: unchanged → nothing; changed →
+  // reload at once if the user is just arriving (or the tab is hidden), else a tap-to-reload bar that also reloads on the next return.
+  function srcHashOf(text){ let h = 2166136261; for (let i=0;i<text.length;i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); } return (h>>>0).toString(16); }
+  function scriptOf(html){ const m = html.match(/<script>([\s\S]*?)<\/script>/g) || []; const s = m.find(x=>/__seasonTest/.test(x)); return s ? s.slice(8, -9) : null; }
+  const SRC_HASH = (()=>{ const s = [...document.scripts].find(x=>!x.src && /__seasonTest/.test(x.textContent)); return s ? srcHashOf(s.textContent) : null; })();
+  let NEWVER = false, VERCHK = 0;
+  async function checkVersion(reloadNow){
+    if (!SRC_HASH) return false;
+    if (NEWVER){ if (reloadNow || document.visibilityState==="hidden") location.reload(); return true; }
+    if (Date.now()-VERCHK < 60000) return false; VERCHK = Date.now();
+    try {
+      const html = await fetch(location.href.split(/[?#]/)[0]+"?v="+Date.now(), { cache: "no-store" }).then(r=>r.ok ? r.text() : null); if (!html) return false;
+      const src = scriptOf(html); if (!src || srcHashOf(src)===SRC_HASH) return false;
+      NEWVER = true;
+      if (reloadNow || document.visibilityState==="hidden"){ location.reload(); return true; }
+      let bar = document.getElementById("newver");
+      if (!bar){ bar = document.createElement("div"); bar.id = "newver"; bar.className = "suggest"; bar.style.cssText = "position:sticky;top:0;z-index:9;border:1px solid var(--wheat);cursor:pointer;margin:0 0 8px";
+        bar.innerHTML = "⬆️ <b>The page was updated</b> — tap to reload. It also reloads on its own the next time you come back to this tab.";
+        bar.addEventListener("click", ()=>location.reload()); document.body.insertBefore(bar, document.body.firstChild); }
+      return true;
+    } catch(e){ return false; }
+  }
+  function watchVersion(){
+    setInterval(()=>checkVersion(false), 15*60000);
+    document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible") checkVersion(true); else if (NEWVER) location.reload(); });
+    window.addEventListener("pageshow", e=>{ if (e.persisted) checkVersion(true); });
+  }
+  Object.assign(window.__seasonTest, { srcHashOf, scriptOf, srcHash:()=>SRC_HASH, checkVersion });
+  if (!window.__seasonNoAutoLoad){ load(); watchVersion(); }
 })();
 </script>
 </body>
