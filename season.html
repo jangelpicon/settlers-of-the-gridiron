@@ -73,9 +73,10 @@
   .brk{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px;align-items:start;} .brk .rd h3{margin:0 0 6px;font-size:.9rem;} .brk .rd h3 .muted{font-weight:500;font-size:.78rem;}
   .brk .g{background:var(--panel2);border-radius:8px;padding:8px 10px;font-size:.86rem;margin-bottom:8px;border:1px solid transparent;} .brk .g.live{border-color:#3d6a3d;} .brk .g.final{border-color:#2a323b;} .brk .g.bye{opacity:.85;}
   .brk .g .t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;} .brk .g .t b{flex:1;min-width:0;font-weight:600;} .brk .g .t b small{font-weight:500;} .brk .g .t.win b{font-weight:800;color:var(--wheat);} .brk .g .t.lose{opacity:.5;} .brk .g .t.tbd b{color:var(--muted);font-weight:500;}
-  .brk .g .t .w{font-weight:800;color:var(--wheat);min-width:44px;text-align:right;} .brk .g .t .pw{font-weight:700;min-width:36px;text-align:right;color:#9fc3ee;} .brk .g .st{font-size:.72rem;color:var(--muted);margin-top:4px;} .brk .g .st .live{color:#7bd389;font-weight:700;}
+  .brk .g .t .w{font-weight:800;color:var(--wheat);min-width:44px;text-align:right;} .brk .g .t .pw{font-weight:700;min-width:36px;text-align:right;color:#9fc3ee;} .brk .g .st{display:block;white-space:normal;font-size:.72rem;font-weight:500;letter-spacing:0;padding:0;line-height:1.35;color:var(--muted);margin-top:4px;} .brk .g .st .live{color:#7bd389;font-weight:700;}
   .brk .g .sd{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#2a323b;text-align:center;font-size:.7rem;font-weight:800;color:var(--muted);margin-right:6px;}
-  .brk .g .t.tbd .muted{font-size:.74rem;text-align:right;max-width:55%;}
+  .brk .g .t.tbd{flex-wrap:wrap;} .brk .g .t.tbd .muted{font-size:.74rem;text-align:right;max-width:55%;} .brk .g .t.tbd .pw{order:2;} 
+  @media (max-width:700px){ .brk .g .t.tbd .muted{order:3;flex:1 1 100%;max-width:100%;text-align:left;line-height:1.4;} }
   .scen{margin:6px 0 0;padding-left:0;list-style:none;font-size:.84rem;line-height:1.45;} .scen li{padding:3px 0;border-bottom:1px solid #232b33;} .scen li b{color:var(--wheat);} .scen .or{color:var(--muted);font-weight:700;font-size:.72rem;margin:0 4px;}
   .tbl .gd .row.grid,.tbl .gd .hrow{grid-template-columns:60px minmax(180px,1fr) minmax(180px,1fr) minmax(90px,.6fr) minmax(170px,1fr);min-width:700px;} .gd .row.grid .tag{text-align:center;}
   .tbl .gm .row.grid,.tbl .gm .hrow{grid-template-columns:44px minmax(124px,1.2fr) 118px minmax(124px,1.2fr) 118px 70px;min-width:660px;}
@@ -1730,7 +1731,7 @@
             : g.status==="live" ? "<span class='w'>"+(s.pts!=null ? s.pts.toFixed(1) : "")+"</span><span class='pw'>"+pc(s.p)+"</span>"
             : "<span class='pw'>"+pc(s.p)+"</span>"+(s.proj!=null ? "<span class='muted' style='font-size:.74rem'>proj "+s.proj.toFixed(1)+"</span>" : "");
           return "<div class='t"+(s.win?" win":"")+(s.lose?" lose":"")+"'><b><span class='sd'>"+s.seed+"</span>"+nm(s.team)+"<small class='muted'> "+esc(s.rec||"")+"</small></b>"+right+"</div>"; };
-        h += "<div class='g "+g.status+"'>"+side(g.a)+side(g.b)+"<div class='st'>"+(g.status==="final" ? "Final" : g.status==="live" ? "<span class='live'>● Live</span> · win odds from points so far + the rest of the projection" : g.status==="upcoming" ? "Week "+g.wk+(g.a.proj!=null ? " · projected" : " · by scoring rate") : "Week "+g.wk+(g.a.proj!=null || g.b.proj!=null ? " · projected vs the field · moves as the round before plays" : " · waits on the round before"))+"</div></div>"; });
+        h += "<div class='g "+g.status+"'>"+side(g.a)+side(g.b)+"<div class='st'>"+(g.status==="final" ? "Final" : g.status==="live" ? "<span class='live'>● Live</span> · win odds from points so far + the rest of the projection" : g.status==="upcoming" ? "Week "+g.wk+(g.a.proj!=null ? " · projected" : " · by scoring rate") : "Week "+g.wk+(g.a.proj!=null || g.b.proj!=null ? " · projected vs the field · moves as the round before plays · W"+g.wk+" projections "+(PSTAMP && PSTAMP.cls==="live" ? "live" : "from the snapshot") : " · waits on the round before"))+"</div></div>"; });
       h += "</div>"; });
     h += "</div></div>";
     if (B.me){ const M = B.me;
