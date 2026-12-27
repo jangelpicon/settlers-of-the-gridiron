@@ -21,7 +21,7 @@ def kick(g):
 for g in p.get("games", {}).values():
     k = kick(g)
     if g.get("state") == "in": sys.exit(0)
-    if k and -5 * 3600 < (now - k).total_seconds() < 15 * 60: sys.exit(0)      # kicking within 15 min, or kicked in the last 5 h
+    if k and -20 * 60 < (now - k).total_seconds() < 5 * 3600: sys.exit(0)      # kicking within 20 min, or kicked in the last 5 h (signs were swapped until 2026-12-26: MIN-WAS lost its first 50 min)
 sys.exit(1)
 PY
 python3 tools/refresh_projections.py >> logs/winprob_log.out 2>&1 || { log "refresh_projections FAILED"; exit 12; }
