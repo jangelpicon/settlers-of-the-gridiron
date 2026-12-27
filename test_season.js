@@ -231,6 +231,21 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
       T.setWinLog(null);
       assert(T.winProbSeries(mine, theirs, keyM).length === base.length, "clearing the log restores the kickoff walk");
     } else console.log("  (sat week — log merge test skipped)"); }
+  console.log("== Win-probability chart: clock axis + phone layout (Jose 2026-12-26) ==");
+  { // Thu night, Fri noon to 10 PM, Sat afternoon CT, a point every 15 min
+    const run = (iso, n) => Array.from({ length: n }, (_, i) => ({ t: Date.parse(iso) + i * 900e3 })), body = [].concat(run("2026-12-25T01:20:00Z", 13), run("2026-12-25T18:15:00Z", 41), run("2026-12-26T21:46:00Z", 14));
+    const ser = [{ label: "Pre", p: 0.7, t: 0 }].concat(body.map((d, i) => ({ label: "x", t: d.t, p: 0.6 + 0.2 * Math.sin(i / 6), pts: [128.2, 101.7] })));
+    const setW = v => Object.defineProperty(d.documentElement, "clientWidth", { value: v, configurable: true }), draw = () => { const el = d.createElement("div"); el.innerHTML = T.winProbChart(ser, { a: "A", b: "B" }); return el; };
+    [320, 393, 440, 1024].forEach(vw => { setW(vw); const el = draw(), svg = el.querySelector("svg.wp"), W = +svg.getAttribute("viewBox").split(" ")[2], phone = vw <= 700;
+      const hl = [...svg.querySelectorAll("text.hl")].map(x => ({ x: +x.getAttribute("x"), s: x.textContent })), days = [...svg.querySelectorAll("text.dl")].map(x => x.textContent), px = +svg.querySelector("text").getAttribute("font-size") * (phone ? (vw - 38) / W : 1);
+      assert(days.join(",") === "Thu,Fri,Sat" && hl.length >= (vw < 390 ? 5 : 8) && hl.every((q, i) => !i || q.x - hl[i - 1].x >= (q.s.length + hl[i - 1].s.length) / 2 * 5.8), vw + "px: win-prob axis names each game day and prints hour labels that don't collide (" + hl.map(q => q.s).join(" ") + ")");
+      assert(px >= 10 && (!phone || W <= vw), vw + "px: win-prob labels draw at a readable size (" + px.toFixed(1) + "px) inside the screen");
+      const pts = JSON.parse(svg.dataset.wps); assert(pts.length === ser.length && pts.every((q, i) => !i || q[0] >= pts[i - 1][0]) && /^Thu 7:20p · \d+% · live proj 128\.2 – 101\.7$/.test(pts[1][2]), vw + "px: every logged point is on the line in time order and readable by tap (" + pts[1][2] + ")"); });
+    setW(393); const NM = (n, a) => ({ slot: "WR1", p: { name: n, mu: a, sd: 5, actual: null, game: { state: "pre", kick: "x" } } });
+    const eg = d.createElement("div"); eg.innerHTML = T.slotEdgeChart({ slots: [NM("Amon-Ra St. Brown", 18.2), NM("Josh Allen", 26.1)] }, { slots: [NM("Jaxon Smith-Njigba", 21.4), NM("Joe Burrow", 21.5)] }, { a: "A", b: "B" });
+    const es = eg.querySelector("svg"), bars = [...es.querySelectorAll("rect")], eW = +es.getAttribute("viewBox").split(" ")[2], c = eW / 2;
+    assert(eW === 355 && bars.length === 2 && +bars[0].getAttribute("x") >= c - 0.1 && +bars[1].getAttribute("x") < c && [...es.querySelectorAll("text")].every(x => +x.getAttribute("font-size") >= 11), "phone edge chart: drawn at phone width, every label 11px or bigger, bar grows toward whoever is ahead");
+    delete d.documentElement.clientWidth; }
   console.log("== Waivers: one-week rentals at every position (Jose 2026-11-01, SACK OF WHEAT: Hall questionable) ==");
   // Waivers subtabs (Jose 2026-11-10: "this is getting messy, can you make subtabs"): long-term picks / this-week picks / all free agents
   { const wtab = d.getElementById("tab-waivers"), pills = [...wtab.querySelectorAll("#wsubs .wsub-btn")];
@@ -1296,6 +1311,14 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   });
   assert(/Head-to-head this season:/.test(sbPanels[0].textContent) && /Week 1/.test(sbPanels[0].textContent), "fixture: my game lists the Week 1 meeting with " + OPP);
   assert(/Head-to-head this season:/.test(sbPanels[1].textContent) && /Week 1/.test(sbPanels[1].textContent) && !/First meeting/.test(sbPanels[1].textContent), "fixture: " + T2 + " vs " + T3 + " lists their Week 1 meeting (met once already)");
+  // Scoreboard charts read the 15-min log (2026-12-26: no key was passed, so they drew kickoff points only), and an open Charts fold survives a redraw
+  { const pn0 = sbPanels[0], a = pn0.dataset.a, b = pn0.dataset.b, wkS = String(T.currentOpponent().week), t0 = Date.now() - 3 * 3600e3, arr = Array.from({ length: 12 }, (_, i) => ({ t: t0 + i * 900e3, p: 0.25, hp: 90, ap: 110 }));
+    T.setWinLog({ weeks: { [wkS]: { [a + "|" + b]: arr, [b + "|" + a]: arr } } });
+    pn0.querySelector("details.sb-charts").open = true; T.renderScoreboard();
+    const find = () => [...sbEl().querySelectorAll(".sb-game")].find(x => x.dataset.a === a && x.dataset.b === b), svg = find().querySelector("svg.wp"), n = svg ? JSON.parse(svg.dataset.wps).length : 0;
+    assert(n >= 13, "Scoreboard win-probability line uses every logged point (" + n + " points from 12 logged)");
+    assert(find().querySelector("details.sb-charts").open && [...sbEl().querySelectorAll("details.sb-charts[open]")].length === 1, "an open Charts fold stays open through a live refresh, the others stay shut");
+    T.setWinLog(null); T.renderScoreboard(); sbPanels = [...sbEl().querySelectorAll(".sb-game")]; }
   // the two tabs must agree on my game: same win probability, same lineup
   const mWp = (() => { const m = d.getElementById("tab-matchup").textContent.match(/Win probability\s*(\d+)%/); return m ? +m[1] : null; })();
   assert(mWp != null && sbWp(sbPanels[0]) === mWp, "my game's win probability matches the Matchup tab (" + mWp + "%)");

@@ -143,6 +143,7 @@
   }
   /* Scoring-over-time charts */
   .lc{width:100%;height:auto;display:block;overflow:visible;}
+  .lc.wp{touch-action:pan-y;cursor:crosshair;} .wpread{font-size:.82rem;font-variant-numeric:tabular-nums;min-height:1.3em;margin:0 0 4px;} .lc .wpcur{visibility:hidden;}
   .lc .pkl{fill:none;stroke:#55606b;stroke-width:1.4;opacity:.3;transition:stroke .15s,opacity .15s,stroke-width .15s;}
   .lc .pkt{opacity:0;fill:#cdd6df;font-size:10px;font-weight:600;dominant-baseline:middle;pointer-events:none;transition:opacity .15s;}
   .lc .pkg{cursor:pointer;}
@@ -2263,7 +2264,7 @@
       h += "</div></div>"; // pills: ✓ FINAL real score · LIVE so-far + rest of proj · PROJ kickoff; locked = real lineup, unstarted = best option; Edge = P(A's player > B's)
       h += "<details class='sb-charts' style='margin-top:8px'><summary>Charts</summary>";
       h += slotEdgeChart(LA, LB, {a:A, b:B});
-      const wps = winProbSeries(LA, LB);
+      const wps = winProbSeries(LA, LB, { home, away, meIsHome: home===A }); // no key here until 2026-12-26: the Scoreboard drew 5 kickoff points while 62 logged ones sat unused
       if (wps.length >= 2) h += winProbChart(wps, {a:A, b:B});
       h += "</details>";
     } else {
@@ -2305,7 +2306,9 @@
     if (sat.length) h += "<div class='muted' style='margin-top:8px'><b>"+sat.map(sbName).join(", ")+"</b> sit"+(sat.length>1?"":"s")+" this week.</div>";
     h += "</div>";
     pairs.forEach(g=>{ h += sbPanel(g.A, g.B, g.home, key); });
+    const pid = pn => pn.dataset.a+"|"+pn.dataset.b, open = new Set([...el.querySelectorAll(".sb-game")].filter(pn=>pn.querySelector("details.sb-charts[open]")).map(pid));
     el.innerHTML = h;
+    if (open.size) el.querySelectorAll(".sb-game").forEach(pn=>{ const dt = pn.querySelector("details.sb-charts"); if (dt && open.has(pid(pn))) dt.open = true; }); // the live refresh redraws every minute
   }
 
   // ---------- Waivers tab ----------
@@ -3567,6 +3570,10 @@
       return { name:t, color:color(t), pts };
     }).filter(s=>s.pts.length);
   }
+  // Chart width in real pixels on a phone (one drawing unit = one screen pixel, so 11 is 11px); 760 on a desktop. The old
+  // fixed 760 was squeezed to ~350px on a phone, which made 10px labels 4px tall (Jose 2026-12-26 "more mobile friendly").
+  // clientWidth, not innerWidth: innerWidth grows when anything overflows the page.
+  function chartW(){ const w = document.documentElement.clientWidth || 1024; return w<=700 ? Math.max(280, w-38) : 760; }
   // This week's matchup as a diverging bar per lineup slot: your projected points minus theirs.
   // Gold bar right = your edge at that slot, blue bar left = theirs; the note carries the net margin.
   // lab = {a, b} names the two sides (Scoreboard); without it the copy reads you/them (Matchup tab).
@@ -3580,17 +3587,33 @@
     });
     const maxAbs = Math.max(1, ...rows.map(r=>Math.abs(r.d))), net = rows.reduce((t,r)=>t+r.d,0);
     const anyLive = rows.some(r=>r.ys||r.ts);
-    const W=760, rh=34, L=56, Rm=330, span=W-L-Rm, cx=L+span/2, H=rows.length*rh+12;
-    let g = "<line x1='"+cx+"' y1='6' x2='"+cx+"' y2='"+(rows.length*rh+6).toFixed(1)+"' stroke='"+CH.grid+"' stroke-width='1'/>";
+    const phone = chartW()<760;
+    let W=760, rh=34, L=56, Rm=330, span=W-L-Rm, cx=L+span/2, H=rows.length*rh+12, g = "";
+    if (phone){
+      // two lines per slot: names + points on the outside, slot in the middle; under them a bar that grows toward whoever is ahead
+      W = chartW(); rh = 48; cx = W/2; H = rows.length*rh+4; const half = W/2-46, nameMax = Math.max(8, Math.floor((W/2-22-46)/6.3));
+      const short = (n, st) => { const m = nameMax-(st?2:0); if (n.length<=m) return n; const q = n.split(" "), ab = q.length>1 ? q[0][0]+". "+q.slice(1).join(" ") : n; return ab.length<=m ? ab : ab.slice(0,m-1)+"…"; };
+      const mark = st => st==="live" ? "<tspan fill='#e5b94e'> ●</tspan>" : st==="final" ? "<tspan fill='var(--muted)'> ✓</tspan>" : "";
+      rows.forEach((r,i)=>{ const y = i*rh+2, w = Math.abs(r.d)/maxAbs*half, a = r.d>=0, col = a?CH.me:CH.rival, ty = y+15, by = y+24;
+        if (i) g += "<line x1='0' y1='"+(y-2)+"' x2='"+W+"' y2='"+(y-2)+"' stroke='"+CH.grid+"' stroke-width='1'/>";
+        g += "<text x='0' y='"+ty+"' font-size='12' fill='var(--text)'>"+esc(short(r.you, r.ys))+" <tspan font-weight='700' fill='"+CH.me+"'>"+r.me.toFixed(1)+"</tspan>"+mark(r.ys)+"</text>";
+        g += "<text x='"+cx+"' y='"+ty+"' text-anchor='middle' font-size='11' font-weight='700' fill='var(--muted)'>"+esc(r.slot)+"</text>";
+        g += "<text x='"+W+"' y='"+ty+"' text-anchor='end' font-size='12' fill='var(--text)'>"+esc(short(r.them2, r.ts))+" <tspan font-weight='700' fill='"+CH.rival+"'>"+r.them.toFixed(1)+"</tspan>"+mark(r.ts)+"</text>";
+        g += "<rect x='"+(a?cx-w:cx).toFixed(1)+"' y='"+by+"' width='"+Math.max(w,1).toFixed(1)+"' height='13' rx='2' fill='"+col+"' opacity='0.9'/>";
+        g += "<line x1='"+cx+"' y1='"+(by-3)+"' x2='"+cx+"' y2='"+(by+16)+"' stroke='#4a5560' stroke-width='1'/>";
+        g += "<text x='"+(a?cx-w-5:cx+w+5).toFixed(1)+"' y='"+(by+11)+"' text-anchor='"+(a?"end":"start")+"' font-size='12' font-weight='700' fill='"+col+"'>+"+Math.abs(r.d).toFixed(1)+"</text>";
+      });
+    } else {
+    g = "<line x1='"+cx+"' y1='6' x2='"+cx+"' y2='"+(rows.length*rh+6).toFixed(1)+"' stroke='"+CH.grid+"' stroke-width='1'/>";
     rows.forEach((r,i)=>{ const y=i*rh+6, w=Math.abs(r.d)/maxAbs*(span/2), mine1=r.d>=0, col=mine1?CH.me:CH.rival, bx=mine1?cx:cx-w;
       g += "<text x='"+(L-8)+"' y='"+(y+rh/2+1).toFixed(1)+"' text-anchor='end' font-size='11' font-weight='700' fill='var(--text)'>"+esc(r.slot)+"</text>";
       g += "<rect x='"+bx.toFixed(1)+"' y='"+(y+6)+"' width='"+Math.max(w,0.6).toFixed(1)+"' height='"+(rh-12)+"' rx='2' fill='"+col+"' opacity='0.9'><title>"+esc(r.slot)+": you "+r.me.toFixed(1)+" vs "+r.them.toFixed(1)+"</title></rect>";
       g += "<text x='"+(mine1?cx+w+6:cx-w-6).toFixed(1)+"' y='"+(y+rh/2+1).toFixed(1)+"' text-anchor='"+(mine1?"start":"end")+"' font-size='10.5' font-weight='700' fill='"+col+"'>"+(mine1?"+":"−")+Math.abs(r.d).toFixed(1)+"</text>";
       g += "<text x='"+(W-Rm+56)+"' y='"+(y+rh/2+1).toFixed(1)+"' font-size='10' fill='var(--muted)'>"+esc(cut(r.you))+" <tspan fill='"+CH.me+"'>"+r.me.toFixed(1)+"</tspan>"+mk(r.ys)+" · "+esc(cut(r.them2))+" <tspan fill='"+CH.rival+"'>"+r.them.toFixed(1)+"</tspan>"+mk(r.ts)+"</text>";
-    });
+    }); }
     const nm = net>=0?"ahead by":"behind by"; // bars = A's points minus B's per slot; live = actual for started games + projections for the rest
     const gold = lab ? "gold = "+esc(lab.a) : "gold = your edge", blue = lab ? "blue = "+esc(lab.b) : "blue = theirs", subj = lab ? esc(lab.a)+" is" : "you're";
-    return "<h3>"+(anyLive?"Live":"Projected")+" edge by slot</h3><div class='muted' style='margin-bottom:4px'><span style='color:"+CH.me+"'>"+gold+"</span>, <span style='color:"+CH.rival+"'>"+blue+"</span> · "+subj+" <b>"+nm+" "+Math.abs(net).toFixed(1)+"</b>"+(anyLive?" (live)":"")+".</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Projected edge by slot'>"+g+"</svg>";
+    return "<h3>"+(anyLive?"Live":"Projected")+" edge by slot</h3><div class='muted' style='margin-bottom:4px'><span style='color:"+CH.me+"'>"+gold+"</span>, <span style='color:"+CH.rival+"'>"+blue+"</span> · "+subj+" <b>"+nm+" "+Math.abs(net).toFixed(1)+"</b>"+(anyLive?" (live)":"")+"."+(phone && anyLive ? " ● live, ✓ final." : "")+"</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Projected edge by slot'>"+g+"</svg>";
   }
   // Win probability as a function of which games are already in the books. At a given cutoff time, a player
   // whose game kicked by then counts at his actual score with no uncertainty; everyone else is still a
@@ -3620,32 +3643,74 @@
     if (logged.length){
       const pre = { label:"Pre", p: winProbAt(mine, theirs, 0), t:0 };
       let lastDay = null;
-      const pts = logged.map(r=>{ const d = dayLabel(r.t), lab = (d!==lastDay ? d+" " : "")+clockLabel(r.t); lastDay = d; return { label: lab, p: key.meIsHome ? r.p : 1-r.p, t: r.t }; });
+      const pts = logged.map(r=>{ const d = dayLabel(r.t), lab = (d!==lastDay ? d+" " : "")+clockLabel(r.t); lastDay = d; return { label: lab, p: key.meIsHome ? r.p : 1-r.p, t: r.t, pts: r.hp!=null && r.ap!=null ? (key.meIsHome ? [r.hp, r.ap] : [r.ap, r.hp]) : null }; });
       const now = { label:"now", p: winProbAt(mine, theirs, Date.now()), t: Date.now() };
       const tail = (now.t - pts[pts.length-1].t > 5*60000) ? [now] : [];
       return [pre].concat(pts, tail);
     }
     const kicks = [...new Set(mine.slots.concat(theirs.slots).map(x=>x.p).filter(p=>p && played(p) && p.game && p.game.kick).map(p=>Date.parse(p.game.kick)))].sort((a,b)=>a-b);
     const cps = [{ label:"Pre", t:0 }].concat(kicks.map(k=>({ label:gameLabel(k), t:k })));
-    return cps.map(c=>({ label:c.label, p: winProbAt(mine, theirs, c.t) }));
+    return cps.map(c=>({ label:c.label, p: winProbAt(mine, theirs, c.t), t: c.t }));
   }
-  // Single gold line, 0–100%, with a 50% coin-flip guide; the end point is the current live win probability.
+  // Single gold line, 0–100%, with a 50% coin-flip guide; the end point is the current live win probability. The x axis is the clock
+  // (Jose 2026-12-26 "more frequent time breakdowns on the line"): one block per game window, dead time between windows squeezed to a
+  // small gap, a gridline every hour and an hour label as often as they fit. Tap or drag reads any logged point (hover titles don't exist on a phone).
+  function winProbLayout(series, x0, x1, G, chW){
+    const wOf = s => s.length*chW, body = series.filter(d=>d.t), pre = series.filter(d=>!d.t), wins = [];
+    body.forEach(d=>{ const w = wins[wins.length-1], q = w && w.pts[w.pts.length-1]; if (!q || d.t-q.t > 2*3600e3 || dayLabel(d.t)!==dayLabel(q.t)) wins.push({ pts:[d] }); else w.pts.push(d); });
+    const nW = wins.length, start = x0+(pre.length?12:0), avail = Math.max(1, x1-start-G*Math.max(0,nW-1)), mn = Math.min(20, avail/Math.max(1,nW));
+    wins.forEach(w=>{ w.t0 = w.pts[0].t; w.t1 = w.pts[w.pts.length-1].t; w.dur = w.t1-w.t0; w.wt = w.dur; });
+    const newest = wins.filter(w=>w.dur>0).pop(); if (newest && nW>1) newest.wt *= 2.5; // the games being watched get the room; each window keeps its own hour scale
+    const tot = wins.reduce((a,w)=>a+w.wt,0); let x = start;
+    wins.forEach(w=>{ w.x0 = x; w.w = tot>0 ? mn+(avail-mn*nW)*w.wt/tot : avail/nW; x += w.w+G; w.X = t => w.dur>0 ? w.x0+(t-w.t0)/w.dur*w.w : w.x0+w.w/2; });
+    const pos = new Map(); pre.forEach(d=>pos.set(d, x0)); wins.forEach(w=>w.pts.forEach(d=>pos.set(d, w.X(d.t))));
+    const hm = t => { const q = new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"numeric",hourCycle:"h23"}).split(":"); return (+q[0])+(+q[1])/60; };
+    const hours = [], labels = []; let edge = -1e9; // right edge of the last label: spacing goes by the text's own width
+    const put = (lx, text) => { const hw = wOf(text)/2; if (lx-hw >= edge+4){ labels.push({ x:lx, text }); edge = lx+hw; } };
+    wins.forEach(w=>{
+      if (!(w.dur>0)){ put(w.x0+w.w/2, w.pts[0].label==="now" ? "now" : clockLabel(w.t0).replace(":00","")); return; }
+      const pxH = w.w/(w.dur/3600e3), step = [0.5,1,2,3,4,6].find(k=>k*pxH>=wOf(k<1?"12:30p":"12p")+4) || 12;
+      for (let t=Math.ceil(w.t0/18e5)*18e5; t<=w.t1; t+=18e5){ const h = hm(t); if (h%1===0) hours.push(w.X(t)); if (Math.abs(h/step-Math.round(h/step))<1e-6) put(w.X(t), clockLabel(t).replace(":00","")); }
+    });
+    const days = []; let ld = null, dx = -1e9; wins.forEach(w=>{ const d = dayLabel(w.t0), c = w.x0+w.w/2; if (d!==ld && c-dx>=24){ days.push({ x:c, text:d }); dx = c; } ld = d; });
+    return { wins, pos, hours, labels, days };
+  }
   function winProbChart(series, lab){
-    const W=760, H=208, L=40, Rm=56, T=12, B=28, pw=W-L-Rm, ph=H-T-B, n=series.length;
-    const X = i => n>1 ? L+i/(n-1)*pw : L+pw/2, Y = p => T+(1-p)*ph;
+    const phone = chartW()<760, W=chartW(), H=phone?236:226, L=phone?34:40, Rm=phone?44:56, T=12, B=42, pw=W-L-Rm, ph=H-T-B, n=series.length, fs=phone?11:10;
+    const A = winProbLayout(series, L, L+pw, phone?20:26, fs*0.58), X = d => A.pos.get(d), Y = p => T+(1-p)*ph;
     let g = "";
-    [0,0.25,0.5,0.75,1].forEach(v=>{ const yy=Y(v); g += "<line x1='"+L+"' y1='"+yy.toFixed(1)+"' x2='"+(W-Rm)+"' y2='"+yy.toFixed(1)+"' stroke='"+(v===0.5?"#4a5560":CH.grid)+"' stroke-width='1'"+(v===0.5?" stroke-dasharray='4 3'":"")+"/><text x='"+(L-6)+"' y='"+(yy+3).toFixed(1)+"' text-anchor='end' font-size='10' fill='var(--muted)'>"+Math.round(v*100)+"%</text>"; });
-    const path = series.map((d,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(d.p).toFixed(1)).join(" ");
-    g += "<path d='"+path+" L"+X(n-1).toFixed(1)+" "+Y(0).toFixed(1)+" L"+X(0).toFixed(1)+" "+Y(0).toFixed(1)+" Z' fill='"+CH.me+"' opacity='0.08'/>";
-    g += "<path d='"+path+"' fill='none' stroke='"+CH.me+"' stroke-width='2.6' stroke-linejoin='round' stroke-linecap='round'/>";
-    // Dense series (15-min log on game days): small dots, and only every k-th label so they don't pile up.
-    const stride = Math.max(1, Math.ceil(n/8)), dense = n > 12;
-    series.forEach((d,i)=>{ const last=i===n-1; g += "<circle cx='"+X(i).toFixed(1)+"' cy='"+Y(d.p).toFixed(1)+"' r='"+(last?4.6:dense?2:3.2)+"' fill='"+(d.p>=0.5?CH.me:CH.rival)+"' stroke='var(--panel)' stroke-width='1.5'><title>"+esc(d.label)+" · "+Math.round(d.p*100)+"%</title></circle>";
-      if (i%stride===0 || last) g += "<text x='"+X(i).toFixed(1)+"' y='"+(H-10)+"' text-anchor='middle' font-size='9' fill='var(--muted)'>"+esc(d.label)+"</text>"; });
+    A.wins.forEach(w=>{ if (w.dur>0) g += "<rect x='"+w.x0.toFixed(1)+"' y='"+T+"' width='"+w.w.toFixed(1)+"' height='"+ph+"' fill='#ffffff' opacity='0.025'/>"; });
+    A.hours.forEach(x=>{ g += "<line class='hr' x1='"+x.toFixed(1)+"' y1='"+T+"' x2='"+x.toFixed(1)+"' y2='"+(T+ph)+"' stroke='"+CH.grid+"' stroke-width='1' opacity='.7'/>"; });
+    [0,0.25,0.5,0.75,1].forEach(v=>{ const yy=Y(v); g += "<line x1='"+L+"' y1='"+yy.toFixed(1)+"' x2='"+(W-Rm)+"' y2='"+yy.toFixed(1)+"' stroke='"+(v===0.5?"#4a5560":CH.grid)+"' stroke-width='1'"+(v===0.5?" stroke-dasharray='4 3'":"")+"/><text x='"+(L-5)+"' y='"+(yy+3.5).toFixed(1)+"' text-anchor='end' font-size='"+fs+"' fill='var(--muted)'>"+Math.round(v*100)+"%</text>"; });
+    const path = series.map((d,i)=>(i?"L":"M")+X(d).toFixed(1)+" "+Y(d.p).toFixed(1)).join(" ");
+    g += "<path d='"+path+" L"+X(series[n-1]).toFixed(1)+" "+Y(0).toFixed(1)+" L"+X(series[0]).toFixed(1)+" "+Y(0).toFixed(1)+" Z' fill='"+CH.me+"' opacity='0.08'/>";
+    g += "<path d='"+path+"' fill='none' stroke='"+CH.me+"' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/>";
+    const sparse = pw/n >= 12; // many points: the line is the data, dots only on the ends
+    const when = d => !d.t ? "Pre-kickoff" : d.label==="now" ? "Now" : dayLabel(d.t)+" "+clockLabel(d.t);
+    series.forEach((d,i)=>{ const last=i===n-1; if (!sparse && i && !last) return; g += "<circle cx='"+X(d).toFixed(1)+"' cy='"+Y(d.p).toFixed(1)+"' r='"+(last?4.6:3)+"' fill='"+(d.p>=0.5?CH.me:CH.rival)+"' stroke='var(--panel)' stroke-width='1.5'><title>"+esc(when(d))+" · "+Math.round(d.p*100)+"%</title></circle>"; });
+    if (series.some(d=>!d.t) && !(A.days.length && A.days[0].x-L < 26)) g += "<text x='"+L+"' y='"+(T+ph+32)+"' text-anchor='middle' font-size='"+fs+"' fill='var(--muted)'>Pre</text>";
+    A.labels.forEach(l=>{ g += "<text class='hl' x='"+l.x.toFixed(1)+"' y='"+(T+ph+15)+"' text-anchor='middle' font-size='"+fs+"' fill='var(--muted)'>"+esc(l.text)+"</text>"; });
+    A.days.forEach(l=>{ g += "<text class='dl' x='"+l.x.toFixed(1)+"' y='"+(T+ph+32)+"' text-anchor='middle' font-size='"+(fs+1)+"' font-weight='700' fill='var(--text)'>"+esc(l.text)+"</text>"; });
     const cur = series[n-1];
-    g += "<text x='"+(W-Rm+6)+"' y='"+(Y(cur.p)+4).toFixed(1)+"' font-size='13' font-weight='700' fill='"+(cur.p>=0.5?CH.me:CH.rival)+"'>"+Math.round(cur.p*100)+"%</text>";
-    return "<h3>Live win probability</h3><div class='muted' style='margin-bottom:4px'>"+(lab ? esc(lab.a)+"'s chance" : "Your chance")+" to win, every 15 min while live. Dashed line = 50%.</div><svg class='lc' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Live win probability'>"+g+"</svg>";
+    g += "<text x='"+(X(cur)+8).toFixed(1)+"' y='"+(Y(cur.p)+5).toFixed(1)+"' font-size='14' font-weight='700' fill='"+(cur.p>=0.5?CH.me:CH.rival)+"'>"+Math.round(cur.p*100)+"%</text>";
+    g += "<g class='wpcur'><line y1='"+T+"' y2='"+(T+ph)+"' stroke='var(--text)' stroke-width='1' opacity='.6'/><circle r='5' fill='var(--text)' stroke='var(--panel)' stroke-width='1.5'/></g>";
+    const data = series.map(d=>[+X(d).toFixed(1), +Y(d.p).toFixed(1), when(d)+" · "+Math.round(d.p*100)+"%"+(d.pts ? " · live proj "+d.pts[0].toFixed(1)+" – "+d.pts[1].toFixed(1) : "")]);
+    return "<h3>Live win probability</h3><div class='muted' style='margin-bottom:4px'>"+(lab ? esc(lab.a)+"'s chance" : "Your chance")+" to win, about every 15 min while games are live. Dashed line = 50%.</div><div class='wpread muted'>Tap or drag the line to read any point.</div><svg class='lc wp' data-wps='"+esc(JSON.stringify(data))+"' viewBox='0 0 "+W+" "+H+"' role='img' aria-label='Live win probability'>"+g+"</svg>";
   }
+  // Tap / drag / hover on a win-probability chart: nearest point in the line above it. One listener for every chart, survives redraws.
+  function readWinProb(svg, clientX){
+    let pts; try { pts = JSON.parse(svg.dataset.wps); } catch(e){ return null; }
+    const r = svg.getBoundingClientRect(); if (!pts.length || !r.width) return null;
+    const x = (clientX-r.left)/r.width*(+svg.getAttribute("viewBox").split(" ")[2]);
+    const q = pts.reduce((a,b)=>Math.abs(b[0]-x)<Math.abs(a[0]-x)?b:a), c = svg.querySelector(".wpcur");
+    c.style.visibility = "visible"; const ln = c.querySelector("line"), dot = c.querySelector("circle"); ln.setAttribute("x1",q[0]); ln.setAttribute("x2",q[0]); dot.setAttribute("cx",q[0]); dot.setAttribute("cy",q[1]);
+    const out = svg.previousElementSibling; if (out && out.classList.contains("wpread")){ out.textContent = q[2]; out.classList.remove("muted"); }
+    return q[2];
+  }
+  ["pointerdown","pointermove"].forEach(ev=>document.addEventListener(ev, e=>{ const svg = e.target && e.target.closest && e.target.closest("svg.wp"); if (svg) readWinProb(svg, e.clientX); }));
+  // Rotating the phone changes the drawing width: redraw the two tabs that use it.
+  let CHW = chartW(), chwT = null;
+  window.addEventListener("resize", ()=>{ clearTimeout(chwT); chwT = setTimeout(()=>{ const w = chartW(); if (w===CHW || !S || !R) return; CHW = w; renderMatchup(); renderScoreboard(); }, 200); });
   function renderStrength(){
     let h = "";
     h += rosterEdgeChart(rosterEdge());
@@ -4044,7 +4109,7 @@
     weeklyStreamStatus:()=>{ const me = myTeam(); return weeklyStreamStatus(me, freeAgents().filter(p=>!undraftable(p)), lineupKey()); },
     streamStatusRaw:(me,fa,wkey)=>weeklyStreamStatus(me, fa, wkey||"mu"), ROSTER_ACTIVE, STREAM_BAR, STREAM_TIE, openSpots, activeCount, IR_SLOTS, isOut, irMoves, outSpots, parkable, backDate, undraftable, returnWeek,
     dropOrder:()=>{ const me = myTeam(); const bench = ladderBench(me); return dropOrder(me, bench); }, fitNote, scarcityPool, ladderBench, irHolders, hurtKeep, hurtKeeps, lineupImpact, dropCandidate, dropVerdict, opensHole, holeWeek, swapGain, thisWeekHoles, thisWeekLineup, weekLive, keptNote, keptForNextWeek,
-    winProbAt, winProbSeries, winLogPoints, setWinLog:(w)=>{ WPL=w||null; }, wouldStartHealthy, rentalImpact, setWaiverSub:(sub,pos)=>{ if (sub) WSUB = sub; if (pos!=null) WALLPOS = pos; renderWaivers(); }, getWaiverSub:()=>({ sub:WSUB, pos:WALLPOS }), topScorersThisWeek:(qb)=>{ const me = myTeam(); return topScorersThisWeek(me, freeAgents().filter(p=>!undraftable(p)), lineupKey(), !!qb); }, TOP_WEEK, TOP_WEEK_QB, rentalRows:(pos)=>rentalRows(myTeam(), freeAgents().filter(p=>!undraftable(p)), pos, lineupKey()), shakyStarters:()=>weekStarters(myTeam(), lineupKey()).filter(s=>shaky(s.p) && !["K","DST"].includes(s.p.pos)), STREAM_ROWS,
+    winProbAt, winProbSeries, winProbChart, winProbLayout, slotEdgeChart, chartW, readWinProb, renderScoreboard:()=>renderScoreboard(), winLogPoints, setWinLog:(w)=>{ WPL=w||null; }, wouldStartHealthy, rentalImpact, setWaiverSub:(sub,pos)=>{ if (sub) WSUB = sub; if (pos!=null) WALLPOS = pos; renderWaivers(); }, getWaiverSub:()=>({ sub:WSUB, pos:WALLPOS }), topScorersThisWeek:(qb)=>{ const me = myTeam(); return topScorersThisWeek(me, freeAgents().filter(p=>!undraftable(p)), lineupKey(), !!qb); }, TOP_WEEK, TOP_WEEK_QB, rentalRows:(pos)=>rentalRows(myTeam(), freeAgents().filter(p=>!undraftable(p)), pos, lineupKey()), shakyStarters:()=>weekStarters(myTeam(), lineupKey()).filter(s=>shaky(s.p) && !["K","DST"].includes(s.p.pos)), STREAM_ROWS,
     setTeamParam:(qs)=>{ applyTeamParam(qs); buildIndex(); renderAll(); },
     playoffPicture, playoffExact, clinchScenarios, renderPlayoffs:()=>renderPlayoffs(), bracketView, bracketViewCached, nextRoundGame, renderBracket:()=>renderBracket(), horizonWeights, oneGameWeek, projPosRank, weekOfDate, fetchJson, playoffOddsOf, healthyPosRank, horizonCheck, schedGrade, lensOn, lensBase, lensOff, LENS_REG, LENS_FORM_N, LENS_SHOW, lensLine:()=>lensLine(myTeam()), infoFor:(p,team)=>{ const prev = HZ_TEAM; HZ_TEAM = team; try { return info(p); } finally { HZ_TEAM = prev; } },
     benchSkill:()=>{ const me = myTeam(); const bench = ladderBench(me); return bench.filter(p=>!["K","DST"].includes(p.pos)); },
