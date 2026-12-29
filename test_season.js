@@ -59,7 +59,10 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   // FantasyPros drops a player whose injury ends his season (Deshaun Watson, ACL "back ~2/15", 2026-12-01). OUT/IR with no return
   // inside the NFL season is the one excuse; everyone else must resolve.
   const seasonOver = p => p.ros == null && /^(O|IR|SUSP)$/.test(p.injLive || (p.inj && p.inj.code) || "") && (T.returnWeek(p) == null || T.returnWeek(p) > 18); // fallback mode: no live feed, the weekly file's code
-  assert(me0.every(p => p.ros != null || seasonOver(p)), "every rostered player resolves to a rest-of-season rank (season-ending injuries excused: " + (me0.filter(seasonOver).map(p => p.name + ", " + (p.injNote || (p.inj && p.inj.note) || p.injLive || (p.inj && p.inj.code))).join("; ") || "none") + ")");
+  // FantasyPros ranks only some kickers and defenses rest-of-season (26 of 32 defenses on 2026-12-29, my Tampa Bay DST dropped overnight).
+  // Excused only when its list has nobody at that position for that NFL team, so a name that fails to match still fails here.
+  const fpSkips = p => p.ros == null && /^(K|DST)$/.test(p.pos) && !season.ros.some(r => r.pos === p.pos && r.team === p.team);
+  assert(me0.every(p => p.ros != null || seasonOver(p) || fpSkips(p)), "every rostered player resolves to a rest-of-season rank (K/DST FantasyPros does not rank: " + (me0.filter(fpSkips).map(p => p.name).join(", ") || "none") + "; season-ending injuries excused: " + (me0.filter(seasonOver).map(p => p.name + ", " + (p.injNote || (p.inj && p.inj.note) || p.injLive || (p.inj && p.inj.code))).join("; ") || "none") + ")");
   // FantasyPros omits bye-week AND out/IR/suspended players from its weekly ranks (Jeremiyah Love OUT, Week 6 2026 held the deploy twice).
   // Doubtful counts as sidelined here too: FantasyPros omits him from the weekly ranks and ESPN/Sleeper zero him, the same data
   // state as OUT (Goedert, D "back ~12/6", held the deploy 12/3 and 12/4 2026). The page already cuts D to 25% with a zero floor.
@@ -1227,6 +1230,15 @@ const vr = p => p.rosEff != null ? p.rosEff : p.ros; // valuation rank — what 
   assert(standTeams.length === 9 && standTeams.every(t => { const s = T.teamSeason(t); return s.wins === histReal.standings[t].wins && s.losses === histReal.standings[t].losses; }), "real data: schedule-derived W-L matches ESPN's standings for all 9 teams");
   const pfTeams = standTeams.filter(t => histReal.standings[t].pointsFor != null);
   assert(pfTeams.length === 9 && pfTeams.every(t => Math.abs(T.teamSeason(t).pf - histReal.standings[t].pointsFor) < 0.05), "real data: schedule-derived points-for matches ESPN's pointsFor for all 9 teams (sat-week scores excluded on both sides)" + (pfTeams.length ? "" : " — pointsFor missing from league_history.json, re-run tools/sync_league.py"));
+  // Playoff and consolation games never touch the regular-season record (2026-12-29, first Tuesday of the playoffs). Forced every day of the
+  // year: decide one extra postseason game for every team and nothing in the record may move.
+  { const recs = () => JSON.stringify(standTeams.map(t => { const s = T.teamSeason(t); return [t, s.wins, s.losses, s.ties, s.pf, s.pa, s.allPlay, s.expWins]; }));
+    const before = recs(), hPost = JSON.parse(JSON.stringify(histReal)), wPost = settings.regularSeasonWeeks + 1;
+    standTeams.forEach((t, i) => { if (i) hPost.schedule.push({ w: wPost, home: standTeams[0], away: t, hp: 150, ap: 90 + i, winner: "HOME" }); });
+    T.setHistory(hPost);
+    const grew = standTeams.every(t => T.teamSeason(t).rows.some(r => r.w === wPost && r.res !== "BYE"));
+    assert(grew && recs() === before, "a decided postseason game shows in every team's weekly rows but leaves record, points for/against, all-play and deserved wins alone (all " + standTeams.length + " teams)");
+    T.setHistory(histReal); }
   const satReal = histReal.schedule.filter(r => r.away == null && r.hp != null && r.w < histReal.currentWeek);
   const ASreal = T.allScores();
   assert(satReal.length >= 1 && satReal.every(r => !ASreal[r.w] || ASreal[r.w][r.home] == null), "real data: every sat-week score recorded so far (" + satReal.length + ") is absent from allScores(), so the title-odds scoring rate never ingests it");

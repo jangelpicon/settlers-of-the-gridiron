@@ -528,6 +528,7 @@
     });
     return out;
   }
+  function inRegSeason(r){ return !(SETTINGS && SETTINGS.regularSeasonWeeks) || r.w <= SETTINGS.regularSeasonWeeks; }
   function teamSeason(team){ // week-by-week rows + aggregates for one team
     if (!HIST) return null;
     const rows = [];
@@ -539,17 +540,20 @@
       rows.push({ w: r.w, opp, pf, pa, res, home });
     });
     const games = rows.filter(r=>r.res!=="BYE"); // every aggregate below is over real matchups only — a sat week's score is shown in the rows but counts for nothing
+    // Record, points for/against, all-play and deserved wins stop at the regular season, like ESPN's standings (2026-12-29: the W16 playoff and
+    // consolation games made Bad Hombres 8-7 instead of 7-7). Average, best/worst and form keep every real matchup, same as scoringRank().
+    const regGames = games.filter(inRegSeason);
     const scores = games.map(r=>r.pf);
     const sum = a=>a.reduce((s,x)=>s+x,0);
     const ap = { w:0, l:0 }; const AS = allScores();
-    games.forEach(r=>{ const wk = AS[r.w]||{}; Object.keys(wk).forEach(t=>{ if (t===team) return; if (r.pf>wk[t]) ap.w++; else if (r.pf<wk[t]) ap.l++; }); });
-    const wins = games.filter(r=>r.res==="W").length, losses = games.filter(r=>r.res==="L").length, ties = games.filter(r=>r.res==="T").length;
+    regGames.forEach(r=>{ const wk = AS[r.w]||{}; Object.keys(wk).forEach(t=>{ if (t===team) return; if (r.pf>wk[t]) ap.w++; else if (r.pf<wk[t]) ap.l++; }); });
+    const wins = regGames.filter(r=>r.res==="W").length, losses = regGames.filter(r=>r.res==="L").length, ties = regGames.filter(r=>r.res==="T").length;
     const last2 = scores.slice(-2);
     return { team, rows, wins, losses, ties,
-      pf: scores.length?Math.round(sum(scores)*100)/100:0, pa: games.length?Math.round(sum(games.map(r=>r.pa))*100)/100:0,
+      pf: Math.round(sum(regGames.map(r=>r.pf))*100)/100, pa: Math.round(sum(regGames.map(r=>r.pa))*100)/100,
       avg: scores.length?Math.round(sum(scores)/scores.length*10)/10:null, high: scores.length?Math.max(...scores):null, low: scores.length?Math.min(...scores):null,
       allPlay: ap, allPlayPct: (ap.w+ap.l)?ap.w/(ap.w+ap.l):null,
-      expWins: (ap.w+ap.l)&&games.length ? Math.round(ap.w/(ap.w+ap.l)*games.length*10)/10 : null,
+      expWins: (ap.w+ap.l)&&regGames.length ? Math.round(ap.w/(ap.w+ap.l)*regGames.length*10)/10 : null,
       form: last2.length===2&&scores.length>2 ? Math.round((sum(last2)/2 - sum(scores)/scores.length)*10)/10 : null };
   }
   function currentOpponent(){ // this fantasy week's matchup row for my team; null row = no data, null opp = I sit this week
@@ -1427,7 +1431,7 @@
       if (winner===i) return "a win"; if (loser===i) return "a loss";
       return esc(spec.teams[winner])+" beats "+esc(spec.teams[loser]); }).join(" + ");
   }
-  function streakOf(team){ const ts = teamSeason(team); if (!ts) return "–"; const g = ts.rows.filter(r=>r.res!=="BYE"); if (!g.length) return "–"; const last = g[g.length-1].res; let n = 0; for (let k=g.length-1;k>=0 && g[k].res===last;k--) n++; return last+n; }
+  function streakOf(team){ const ts = teamSeason(team); if (!ts) return "–"; const g = ts.rows.filter(r=>r.res!=="BYE" && inRegSeason(r)); if (!g.length) return "–"; const last = g[g.length-1].res; let n = 0; for (let k=g.length-1;k>=0 && g[k].res===last;k--) n++; return last+n; }
   // The whole picture as data; renderPlayoffs() draws it, tools/playoff_report.js posts it (text + PNG) — one source for both.
   function playoffPicture(){
     const L = leagueSim(); if (!L || !HIST || HIST.currentWeek==null || !SETTINGS) return null;
