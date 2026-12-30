@@ -1,7 +1,7 @@
 {
  "me": "ur done",
  "updated": "2026-12-29",
- "source": "ESPN league 882823976 sync 2026-12-29 21:30 CST",
+ "source": "ESPN league 882823976 sync 2026-12-29 22:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -110,7 +110,7 @@
     "pos": "WR",
     "team": "KC",
     "irOk": true,
-    "slot": "BN"
+    "slot": "WR"
    },
    {
     "name": "Breece Hall",
@@ -138,7 +138,7 @@
     "pos": "WR",
     "team": "PIT",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Luther Burden III",
@@ -159,7 +159,7 @@
     "pos": "WR",
     "team": "CAR",
     "irOk": true,
-    "slot": "WR"
+    "slot": "FLEX"
    },
    {
     "name": "Bo Nix",
