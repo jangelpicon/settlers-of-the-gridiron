@@ -1,7 +1,7 @@
 {
  "me": "ur done",
- "updated": "2026-12-31",
- "source": "ESPN league 882823976 sync 2026-12-31 02:00 CST",
+ "updated": "2027-01-01",
+ "source": "ESPN league 882823976 sync 2027-01-01 02:00 CST",
  "leagueName": "I got sheep FF",
  "teams": {
   "Bad Hombres": [
@@ -625,7 +625,7 @@
     "pos": "WR",
     "team": "NYG",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Travis Etienne Jr.",
@@ -681,26 +681,26 @@
     "pos": "WR",
     "team": "DEN",
     "irOk": true,
-    "slot": "BN"
-   },
-   {
-    "name": "Emanuel Wilson",
-    "pos": "RB",
-    "team": "SEA",
-    "irOk": true,
-    "slot": "BN"
-   },
-   {
-    "name": "Mike Gesicki",
-    "pos": "TE",
-    "team": "CIN",
-    "irOk": true,
-    "slot": "TE"
+    "slot": "FLEX"
    },
    {
     "name": "Antonio Williams",
     "pos": "WR",
     "team": "WAS",
+    "irOk": true,
+    "slot": "BN"
+   },
+   {
+    "name": "Colby Parkinson",
+    "pos": "TE",
+    "team": "LAR",
+    "irOk": true,
+    "slot": "TE"
+   },
+   {
+    "name": "Kaelon Black",
+    "pos": "RB",
+    "team": "SF",
     "irOk": true,
     "slot": "BN"
    }
@@ -847,7 +847,7 @@
     "pos": "RB",
     "team": "NYG",
     "irOk": true,
-    "slot": "FLEX"
+    "slot": "BN"
    },
    {
     "name": "Christian Watson",
@@ -878,20 +878,6 @@
     "slot": "BN"
    },
    {
-    "name": "Jake Bates",
-    "pos": "K",
-    "team": "DET",
-    "irOk": true,
-    "slot": "K"
-   },
-   {
-    "name": "Cleveland Browns",
-    "pos": "DST",
-    "team": "CLE",
-    "irOk": true,
-    "slot": "DST"
-   },
-   {
     "name": "KC Concepcion",
     "pos": "WR",
     "team": "CLE",
@@ -910,7 +896,21 @@
     "pos": "TE",
     "team": "CHI",
     "irOk": true,
-    "slot": "BN"
+    "slot": "FLEX"
+   },
+   {
+    "name": "Justin Tucker",
+    "pos": "K",
+    "team": "KC",
+    "irOk": true,
+    "slot": "K"
+   },
+   {
+    "name": "Las Vegas Raiders",
+    "pos": "DST",
+    "team": "LV",
+    "irOk": true,
+    "slot": "DST"
    }
   ]
  }
