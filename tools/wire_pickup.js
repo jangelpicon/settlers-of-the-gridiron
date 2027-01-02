@@ -56,7 +56,7 @@ const LINEUP = flag("--lineup"), LINEUP_BAR = 2.0;
 const ONLY_TEAM = args.flatMap((a, i) => a === "--team" ? [args[i + 1]] : []);
 const TEAMS = [{ name: "ur done", teamId: 8, profile: null }, { name: "SACK OF WHEAT", teamId: 2, profile: "sack" }].filter(t => !ONLY_TEAM.length || ONLY_TEAM.includes(t.name));
 const MAX_MOVES = 2, MAX_DAY = 3;                 // per team: moves per run, moves per calendar day
-const STATE = path.join(dir, "logs", "wire_pickup_state.json"), LOG = path.join(dir, "logs", "wire_pickup.log");
+const STATE = process.env.FFL_STATE || path.join(dir, "logs", "wire_pickup_state.json"), LOG = path.join(dir, "logs", "wire_pickup.log");
 const LID = (() => { try { return J("league.json").leagueId; } catch (e) { return 882823976; } })();
 const YR = (() => { try { return J("league.json").season || 2026; } catch (e) { return 2026; } })();
 const READS = `https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/${YR}/segments/0/leagues/${LID}`;
@@ -79,6 +79,11 @@ const sgn = x => x == null ? "–" : (x >= 0 ? "+" : "") + r1(x);
 // ---------------- state: today's moves per team (churn + daily cap) ----------------
 function loadState() { try { const s = JSON.parse(fs.readFileSync(STATE, "utf8")); return s.date === todayCT() ? s : { date: todayCT(), teams: {} }; } catch (e) { return { date: todayCT(), teams: {} }; } }
 function saveState(s) { try { fs.mkdirSync(path.dirname(STATE), { recursive: true }); fs.writeFileSync(STATE, JSON.stringify(s, null, 1)); } catch (e) {} }
+// Say a problem once a day (Jose 2027-01-02 "Why am I getting so many alerts": a logged-out browser plus one wanted move posted the same
+// text every 15 minutes, 16 times by 10:47 AM). A run that changed nothing posts only if it has something not said yet today. The job
+// keeps trying every run; a login problem is one topic shared by the pickup runs and the lineup gate.
+const loginText = e => /no ESPN login/.test(e) ? "You're logged out of ESPN in the OpenClaw browser on the Mac" : "I couldn't read your ESPN login from the OpenClaw browser on the Mac";
+function newToday(s, topics) { s.said = s.said || []; const fresh = topics.filter(t => !s.said.includes(t)); if (fresh.length) { s.said.push(...fresh); saveState(s); } return fresh.length > 0; }
 const teamState = (s, name) => (s.teams[name] = s.teams[name] || { moves: 0, added: [], dropped: [] });
 
 // ---------------- ESPN ----------------
@@ -305,7 +310,7 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
 // ---------------- main ----------------
 (async () => {
   const state = loadState();
-  const report = [], acted = [], errors = [];
+  const report = [], acted = [], errors = [], topics = [];
   let snap; try { snap = await leagueSnapshot(); } catch (e) { console.log("⚠️ Wire pickup: ESPN league read failed (" + e.message + ")"); process.exit(0); }
   const weekTxt = "Week " + (snap.scoringPeriodId || "?");
   for (const team of TEAMS) {
@@ -320,7 +325,7 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
     if (process.env.FFL_DEBUG) console.error("PENDING", team.teamId, PENDING[team.teamId].n, [...PENDING[team.teamId].drops], [...PENDING[team.teamId].adds]);
     if (LINEUP) {
       // pre-kick lineup gate: no pickups. Logged-out browser → one warning per team per day (the 15-minute pickup runs stay quiet on purpose; a gate that cannot write must say so once).
-      if (pendErr && EXECUTE) { if (!st.loginWarned) { st.loginWarned = todayCT(); saveState(state); lines.push("⚠️ Lineup gate cannot write: " + pendErr + ". Re-login to ESPN in that OpenClaw Chrome window; until then the Sunday/Thursday lineup jobs and this gate are blind."); errors.push(team.name + ": " + pendErr); } report.push({ team: team.name, lines, plan }); continue; }
+      if (pendErr && EXECUTE) { lines.push("⚠️ " + loginText(pendErr) + ", so I can't fix your lineup or make pickups. Use the ESPN app until you sign in there again."); topics.push(team.name + ":login"); report.push({ team: team.name, lines, plan: [{ kind: "login" }] }); continue; }
       try {
         const E = await engine(team.name); const ls = await syncLineup(team, cookie, E, snap, true);
         if (ls.moves.length) { lines.push((EXECUTE ? "🔁 Lineup: " : "DRY RUN 🔁 Lineup: ") + ls.moves.join(", ") + " (" + ls.status + ")", "why: " + ls.why); plan.push({ kind: "lineup", moves: ls.moves, why: ls.why, gain: ls.gain }); if (EXECUTE && ls.status === "set") acted.push(team.name); log(team.name + " lineup-gate " + JSON.stringify(ls)); }
@@ -339,12 +344,12 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
       const head = "➕ " + mv.add.name + " " + mv.add.pos + " " + (mv.add.team || "") + " · " + r1(mv.add.mu) + " proj" + (mv.gain != null ? " · " + sgn(mv.gain) + " this week" : "");
       const dropL = mv.irMove ? "🩹 " + mv.irMove.name + " to the IR slot first (opens the spot, no drop)" : mv.drop ? "➖ " + mv.drop.name + " " + mv.drop.pos + " · ROS #" + (mv.drop.ros != null ? mv.drop.ros : "–") : "open roster spot, no drop";
       if (!EXECUTE) { lines.push("DRY RUN " + head, dropL, "why: " + plain(mv.why)); if (pendErr) lines.push("(pending waiver claims not read: " + pendErr + ")"); break; }
-      if (pendErr) { lines.push("⚠️ Wanted " + head, dropL, "not done: pending waiver claims unreadable (" + pendErr + "), a claim's drop man must stay rostered."); errors.push(team.name + ": " + pendErr); break; }
+      if (pendErr) { lines.push("Suggested: " + head, dropL, "⚠️ Not done. " + loginText(pendErr) + ", so I can't make pickups or fix your lineup. Use the ESPN app if you want this one."); topics.push(team.name + ":login", team.name + ":want:" + mv.add.name); break; }
       try {
         cookie = cookie || cookiesFor(team.profile);
         const res = await execMove(team, cookie, snap, mv);
         log(team.name + " " + mv.kind + " add " + mv.add.name + " drop " + (mv.drop ? mv.drop.name : "-") + " → " + JSON.stringify(res.steps));
-        if (!res.ok) { const last = res.steps[res.steps.length - 1]; lines.push("⚠️ Tried " + head, dropL, "ESPN said: " + (last.result || last.status)); errors.push(team.name + ": " + mv.add.name + " failed"); break; }
+        if (!res.ok) { const last = res.steps[res.steps.length - 1]; lines.push("⚠️ Tried " + head, dropL, "ESPN said: " + (last.result || last.status)); errors.push(team.name + ": " + mv.add.name + " failed"); topics.push(team.name + ":failed:" + mv.add.name); break; }
         st.moves++; st.added.push(mv.add.name); if (mv.drop) st.dropped.push(mv.drop.name); saveState(state);
         acted.push(team.name);
         lines.push(head, dropL, "why: " + plain(mv.why));
@@ -361,6 +366,8 @@ function resync() { try { execFileSync("python3", [path.join(dir, "tools", "sync
   if (WANT_JSON) { console.log(JSON.stringify({ when: nowCT(), week: snap.scoringPeriodId, execute: EXECUTE, report, errors }, null, 1)); return; }
   const nothing = !acted.length && !errors.length && report.every(r => !r.plan.length);
   if (nothing) { console.log(HEARTBEAT ? "🧲 Wire check · " + weekTxt + " · " + nowCT() + " · both teams checked, nothing on the wire clears the bar." : "NO_REPLY"); return; }
+  const said = topics.concat(errors.map(e => "err:" + e.replace(/\d+/g, "#")));
+  if (EXECUTE && !HEARTBEAT && !acted.length && !newToday(state, said)) { log("already said today, staying quiet: " + said.join(" | ")); console.log("NO_REPLY"); return; }
   const out = [(LINEUP ? "🔁 Lineup gate · " : "🧲 Wire pickup · ") + weekTxt + " · " + nowCT() + (EXECUTE ? "" : " · DRY RUN")];
   report.forEach(r => { if (r.lines.length) out.push("", r.team, ...r.lines); });   // a team with nothing to say gets no empty block (gate post 2026-12-21)
   if (errors.length) out.push("", "Needs a look: " + errors.join(" · "));
